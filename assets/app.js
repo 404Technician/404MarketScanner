@@ -9,15 +9,6 @@ let selectedProfessions=new Set();
 try{const saved=JSON.parse(localStorage.getItem('404MarketScanner.professions')||'[]');if(Array.isArray(saved))selectedProfessions=new Set(saved.filter(p=>PROFESSIONS.includes(p)))}catch{}
 function professionName(p){return p.split('-').map(x=>x[0].toUpperCase()+x.slice(1)).join(' ')}
 function setProfessions(values){selectedProfessions=new Set(values);try{localStorage.setItem('404MarketScanner.professions',JSON.stringify([...selectedProfessions]))}catch{}populateProf();render()}
-function opportunityScore(i){
-  // Saturating terms keep expensive rare items from dominating the ranking.
-  const saturate=(x,half)=>Number.isFinite(x)&&x>0?x/(x+half):0;
-  const unitSales=Number.isFinite(i.sales)&&i.sales>0?i.sales:0;
-  const sales=unitSales/(i.outputQty||1);
-  const liquidity=unitSales>0&&Number.isFinite(i.qty)&&i.qty>=0?1/(1+i.qty/unitSales/3):0;
-  const affordability=Number.isFinite(i.cost)&&i.cost>0?1/(1+i.cost/100000):0;
-  return Math.round((i.kind==='recovery'?.8:1)*100*(.30*saturate(i.profit,30000)+.25*saturate(i.roi,40)+.25*saturate(sales,10)+.10*affordability+.10*liquidity));
-}
 function db(){return new Promise((resolve,reject)=>{let r=indexedDB.open('404MarketScanner',1);r.onupgradeneeded=()=>r.result.createObjectStore('cache');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
 async function cacheGet(key){if(memory.has(key))return memory.get(key);try{const d=await db();return await new Promise((resolve,reject)=>{const t=d.transaction('cache','readonly'),r=t.objectStore('cache').get(key);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);t.oncomplete=()=>d.close()})}catch{return null}}
 async function cachePut(key,value){memory.set(key,value);try{const d=await db();await new Promise((resolve,reject)=>{const t=d.transaction('cache','readwrite');t.objectStore('cache').put(value,key);t.oncomplete=()=>{d.close();resolve()};t.onerror=()=>reject(t.error)})}catch{}}
@@ -38,7 +29,7 @@ function computeFlips(items,cut,strategy='both'){
     const recoveryTarget=histPrices.length>=5?Math.floor(hist*.90):0;
     const make=(target,kind)=>{
       const profit=target*(1-cut)-cost;
-      return {id:i.id,name:i.name,cost,target,profit,roi:profit/cost*100,sales:i.sold_per_day,qty:i.qty,kind,note:(kind==='recovery'?'Historical recovery (speculative)':'Current market spread')+' · Market: '+money(i.mkt)+(hist?' · 14-day median: '+money(hist)+' ('+histPrices.length+' days)':' · No price history')};
+      return {id:i.id,name:i.name,cost,target,profit,roi:profit/cost*100,sales:i.sold_per_day,qty:i.qty,kind,current:i.mkt,note:(kind==='recovery'?'Historical recovery (speculative)':'Current market spread')+' · Market: '+money(i.mkt)+(hist?' · 14-day median: '+money(hist)+' ('+histPrices.length+' days)':' · No price history')};
     };
     const spread=make(spreadTarget,'spread'),recovery=make(recoveryTarget,'recovery');
     if(strategy==='spread')return [spread];
@@ -47,25 +38,84 @@ function computeFlips(items,cut,strategy='both'){
     return recoveryTarget>spreadTarget?[spread,recovery]:[spread];
   });
 }
-function computeCraft(items,cut){const byId=new Map(items.filter(i=>!i.bkey&&positive(i.minp)).map(i=>[Number(i.id),i]));return recipes.flatMap(r=>{const output=byId.get(Number(r.product));if(!output||!positive(r.qty)||!Array.isArray(r.reagents)||!r.reagents.length)return [];let cost=0,details=[];for(const [id,q] of r.reagents){const i=byId.get(Number(id));if(!i||!positive(q)||!positive(i.mkt)||!Number.isFinite(i.qty)||i.qty<q)return [];cost+=i.mkt*q;details.push(q+' × '+i.name)}if(!positive(cost))return [];const target=output.minp*r.qty,profit=target*(1-cut)-cost;return [{id:output.id,name:r.name,cost,target,profit,roi:profit/cost*100,sales:output.sold_per_day,qty:output.qty,profession:r.profession,outputQty:r.qty,note:details.join(' · ')+' · Output: '+r.qty}]})}
+function computeCraft(items,cut){const byId=new Map(items.filter(i=>!i.bkey&&positive(i.minp)).map(i=>[Number(i.id),i]));return recipes.flatMap(r=>{const output=byId.get(Number(r.product));if(!output||!positive(r.qty)||!Array.isArray(r.reagents)||!r.reagents.length)return [];let cost=0,details=[];for(const [id,q] of r.reagents){const i=byId.get(Number(id));if(!i||!positive(q)||!positive(i.mkt)||!Number.isFinite(i.qty)||i.qty<q)return [];cost+=i.mkt*q;details.push(q+' × '+i.name)}if(!positive(cost))return [];const target=output.minp*r.qty,profit=target*(1-cut)-cost;return [{id:output.id,name:r.name,cost,target,profit,roi:profit/cost*100,sales:output.sold_per_day,qty:output.qty,profession:r.profession,outputQty:r.qty,current:output.mkt||output.minp,kind:'craft',note:details.join(' · ')+' · Output: '+r.qty}]})}
 function el(tag,content){const e=document.createElement(tag);e.textContent=content;return e}
-const modeFilters={flip:{profit:.05,roi:10,sales:1},craft:{profit:.2,roi:15,sales:1}};
-function switchMode(next){if(mode===next)return;for(const id of ['profit','roi','sales'])modeFilters[mode][id]=$(id).value;mode=next;for(const id of ['profit','roi','sales'])$(id).value=modeFilters[mode][id];render()}
-function render(){const isCraft=mode==='craft';$('flipStrategyLabel').hidden=isCraft;$('flipStrategyLabel').style.display=isCraft?'none':'flex';$('relaxFilters').hidden=isCraft;$('filterInfo').textContent='';$('flip').classList.toggle('active',!isCraft);$('craft').classList.toggle('active',isCraft);$('professionLabel').hidden=!isCraft;$('method').textContent=isCraft?'Crafting: current lowest output buyout × output quantity, less AH cut and reagent costs at current market value. Profit is per craft; sales estimates are per output unit.':'Flipping: current spread uses the conservative market value; historical recovery uses 90% of the recent historical median (at least five days of data). Historical recovery requires a future price rebound and is more speculative. Profit is per unit.';const head=$('head'),body=$('results');head.replaceChildren();body.replaceChildren();const tr=document.createElement('tr');for(const h of ['Item / recipe',isCraft?'Craft cost':'Buy / unit',isCraft?'Gross output':'Target resale','Net profit','ROI','Est. sales/day','Units listed','Score'])tr.append(el('th',h));head.append(tr);$('fresh').textContent=market?(demo?'DEMO DATA':new Date(market.ts*1000).toLocaleString()):'Not loaded';$('count').textContent='—';$('best').textContent='—';$('limit').textContent='';$('empty').hidden=false;if(!market){$('empty').textContent='Run a scan to find opportunities.';return}
-const cut=Math.min(100,Math.max(0,Number($('fee').value)||0))/100,items=market.items;
-const budget=Math.max(0,Number($('budget').value)||0)*10000;const query=$('search').value.toLowerCase(), minProfit=Math.max(0,Number($('profit').value)||0)*10000,minRoi=Math.max(0,Number($('roi').value)||0),minSales=Math.max(0,Number($('sales').value)||0);
-const candidates=isCraft?computeCraft(items,cut):computeFlips(items,cut,$('flipStrategy').value);
-const profitable=candidates.filter(i=>i.profit>0);
-let list=profitable.filter(i=>i.profit>0&&(!budget||i.cost<=budget)&&i.profit>=minProfit&&i.roi>=minRoi&&(minSales===0||Number.isFinite(i.sales)&&i.sales>=minSales)&&i.name.toLowerCase().includes(query)&&(!isCraft||!selectedProfessions.size||selectedProfessions.has(i.profession)));for(const i of list)i.score=opportunityScore(i);
-if(!isCraft){
-  // If both targets pass, prefer the current spread; never show the same item twice.
-  const byId=new Map();for(const i of list){if(!byId.has(i.id)||i.kind==='spread')byId.set(i.id,i)}list=[...byId.values()];
-  const total=new Set(profitable.map(i=>i.id)).size;
-  $('filterInfo').textContent=total.toLocaleString()+' potentially profitable items before filters · '+list.length.toLocaleString()+' match current filters'+(historyError?' · Historical data unavailable':'')+'.';
+const modeFilters={flip:{profit:.05,roi:10,sales:1,minScore:0,sort:'score'},craft:{profit:.2,roi:15,sales:1,minScore:0,sort:'score'},farm:{profit:0,roi:0,sales:1,minScore:0,sort:'score'}};
+const sortOptions={flip:[['score','Smart Opportunity Score'],['profit','Net profit'],['roi','ROI'],['sales','Est. sales/day']],craft:[['score','Smart Opportunity Score'],['profit','Net profit'],['roi','ROI'],['sales','Est. sales/day']],farm:[['score','Farm Market Score'],['target','Net value / unit'],['gph','Estimated gold / hour'],['sales','Est. sales/day']]};
+let farmRates={}, farmExport=[];
+try{const saved=JSON.parse(localStorage.getItem('404MarketScanner.farmRates.v1')||'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved))farmRates=saved}catch{}
+function scope(){return demo?'demo':[$('region').value,$('realm').value,$('faction').value].join(':')}
+function rateKey(id){return scope()+':'+id}
+function getRate(id){const n=farmRates[rateKey(id)];return positive(n)?n:null}
+function setRate(id,value){const n=Number(value),key=rateKey(id);if(positive(n)&&n<=100000)farmRates[key]=n;else delete farmRates[key];try{localStorage.setItem('404MarketScanner.farmRates.v1',JSON.stringify(farmRates))}catch{}}
+function switchMode(next){
+  if(mode===next)return;
+  for(const id of ['profit','roi','sales','minScore','sort'])modeFilters[mode][id]=$(id).value;
+  mode=next;
+  $('sort').replaceChildren(...sortOptions[mode].map(([value,label])=>new Option(label,value)));
+  for(const id of ['profit','roi','sales','minScore','sort'])$(id).value=modeFilters[mode][id];render()
 }
-const sort=$('sort').value;list.sort((a,b)=>(b[sort]??-1)-(a[sort]??-1));$('count').textContent=list.length.toLocaleString();$('best').textContent=list.length?money(list.reduce((max,i)=>Math.max(max,i.profit),0)):'—';
-for(const i of list.slice(0,150)){const row=document.createElement('tr'), cell=document.createElement('td'),link=el('a',i.name);link.href='https://umbralmarket.com/forever/item/'+encodeURIComponent(i.id);link.target='_blank';link.rel='noopener';cell.append(link,el('small',(i.profession?i.profession+' · ':'')+i.note));cell.title=i.note;row.append(cell);for(const v of [money(i.cost),money(i.target),money(i.profit),i.roi.toFixed(1)+'%',Number.isFinite(i.sales)?i.sales.toFixed(1):'Unknown',i.qty??'—',i.score+'/100'])row.append(el('td',v));row.children[3].className='positive';row.lastElementChild.className='score-cell';row.lastElementChild.dataset.level=i.score>=70?'high':i.score>=45?'medium':'low';body.append(row)}
-$('empty').hidden=list.length>0;$('empty').textContent=isCraft&&recipeError?'Crafting data unavailable. Try again later.':!isCraft&&profitable.length?'No matches with the current filters. Try Show more flips or check your search and maximum cost.':!isCraft?'No positive estimated flips for this strategy after the AH cut. Try All opportunities or scan later.':'No profitable matches. Adjust the filters or choose a different market.';$('limit').textContent=list.length>150?'Showing first 150 of '+list.length+' matching opportunities.':list.length+' matching opportunities. '}
+function visible(id,show){const node=$(id);node.hidden=!show;node.style.display=show?'':'none'}
+function itemLink(i){const link=el('a',i.name);link.href='https://umbralmarket.com/forever/item/'+encodeURIComponent(i.id);link.target='_blank';link.rel='noopener';return link}
+function scoreCell(i){
+  const td=el('td','');td.className='score-cell';td.dataset.level=i.score>=70?'high':i.score>=45?'medium':'low';
+  const d=document.createElement('details');d.className='score-detail';d.append(el('summary',i.score+'/100'));
+  const box=el('div','');box.className='score-breakdown';
+  box.append(el('strong',i.scoring.confidence+' data confidence · '+i.scoring.risk+' market risk'));
+  for(const [name,weight,value] of i.scoring.components){const line=el('div','');line.className='score-factor';line.append(el('span',name),el('b',Math.round(weight*value)+'/'+weight));box.append(line)}
+  box.append(el('small',i.scoring.history.days+' historical days · '+(i.scoring.daysSupply===null?'Supply pressure unknown':i.scoring.daysSupply.toFixed(1)+' est. days of supply')));
+  box.append(el('small','Data factor: '+Math.round((.65+.35*i.scoring.coverage)*100)+'%'+(i.kind==='recovery'?' · Recovery factor: 80%':'')));
+  d.append(box);td.append(d);td.append(el('small',i.scoring.risk+' risk'));return td
+}
+function render(){
+  const isCraft=mode==='craft',isFarm=mode==='farm';
+  for(const id of ['flip','craft','farm']){$(id).classList.toggle('active',mode===id);$(id).setAttribute('aria-pressed',String(mode===id))}
+  visible('flipStrategyLabel',mode==='flip');visible('relaxFilters',mode==='flip');visible('professionLabel',isCraft);
+  for(const id of ['budgetLabel','profitLabel','roiLabel'])visible(id,!isFarm);
+  for(const id of ['farmCategoryLabel','farmValueLabel','farmTools'])visible(id,isFarm);
+  $('filterInfo').textContent='';$('exportFarm').disabled=true;farmExport=[];
+  $('method').textContent=isFarm?'Farming: curated raw materials only. Net unit value uses the lower of the current lowest price and historical median (when at least five days exist), less AH cut. Enter your own gathered units/hour to estimate gold/hour if every unit sells. Market score ranks sale potential, not gathering difficulty.':'';
+  if(!isFarm)$('method').textContent=isCraft?'Crafting: current lowest output buyout × output quantity, less AH cut and reagent costs at current market value. Profit is per craft; sales estimates are per output unit.':'Flipping: current spread uses the conservative market value; historical recovery uses 90% of the recent historical median (at least five days of data). Historical recovery requires a future price rebound and is more speculative. Profit is per unit.';
+  $('bestLabel').textContent=isFarm?'Best net value / unit':'Best estimated profit';
+  const head=$('head'),body=$('results');head.replaceChildren();body.replaceChildren();
+  const tr=document.createElement('tr');
+  for(const h of isFarm?['Material','Category','Net value / unit','Est. sales/day','Units listed','Units/hour (your estimate)','Est. gold/hour','Market score']:['Item / recipe',isCraft?'Craft cost':'Buy / unit',isCraft?'Gross output':'Target resale','Net profit','ROI','Est. sales/day','Units listed','Smart score'])tr.append(el('th',h));head.append(tr);
+  $('fresh').textContent=market?(demo?'DEMO DATA':new Date(market.ts*1000).toLocaleString()):'Not loaded';$('count').textContent='—';$('best').textContent='—';$('limit').textContent='';$('empty').hidden=false;
+  if(!market){$('empty').textContent='Run a scan to find opportunities.';return}
+  const cut=Math.min(100,Math.max(0,Number($('fee').value)||0))/100,items=market.items;
+  const budget=Math.max(0,Number($('budget').value)||0)*10000,query=$('search').value.toLowerCase(),minProfit=Math.max(0,Number($('profit').value)||0)*10000,minRoi=Math.max(0,Number($('roi').value)||0),minSales=Math.max(0,Number($('sales').value)||0),minScore=Math.min(100,Math.max(0,Number($('minScore').value)||0)),minValue=Math.max(0,Number($('farmValue').value)||0)*10000,category=$('farmCategory').value;
+  const candidates=isFarm?computeFarming(items,cut):isCraft?computeCraft(items,cut):computeFlips(items,cut,$('flipStrategy').value);
+  const profitable=candidates.filter(i=>isFarm?i.target>0:i.profit>0);
+  let list=profitable.filter(i=>(minSales===0||Number.isFinite(i.sales)&&i.sales>=minSales)&&i.name.toLowerCase().includes(query)&&(isFarm?i.target>=minValue&&(!category||i.category===category):(!budget||i.cost<=budget)&&i.profit>=minProfit&&i.roi>=minRoi&&(!isCraft||!selectedProfessions.size||selectedProfessions.has(i.profession))));
+  for(const i of list){i.scoring=smartScore(i,historicPrices(i.id),i.current);i.score=i.scoring.score;if(isFarm){i.rate=getRate(i.id);i.gph=farmEstimate(i.target,i.rate)}}
+  list=list.filter(i=>i.score>=minScore);
+  if(mode==='flip'){const byId=new Map();for(const i of list){if(!byId.has(i.id)||i.kind==='spread')byId.set(i.id,i)}list=[...byId.values()]}
+  const total=mode==='flip'?new Set(profitable.map(i=>i.id)).size:profitable.length;
+  $('filterInfo').textContent=total.toLocaleString()+(isFarm?' listed catalog materials':' potentially profitable '+(isCraft?'recipes':'items'))+' before filters · '+list.length.toLocaleString()+' match current filters'+(historyError?' · Historical data unavailable':'')+'.';
+  const sort=$('sort').value;list.sort((a,b)=>(b[sort]??-1)-(a[sort]??-1)||b.score-a.score||String(a.name).localeCompare(String(b.name)));$('count').textContent=list.length.toLocaleString();$('best').textContent=list.length?money(list.reduce((max,i)=>Math.max(max,isFarm?i.target:i.profit),0)):'—';
+  if(isFarm){farmExport=list;$('exportFarm').disabled=!list.length}
+  for(const i of list.slice(0,150)){
+    const row=document.createElement('tr'),cell=document.createElement('td');cell.append(itemLink(i),el('small',(i.profession?i.profession+' · ':'')+i.note));row.append(cell);
+    const sales=Number.isFinite(i.sales)?i.sales.toFixed(1):'Unknown';
+    if(isFarm){
+      for(const v of [i.category,money(i.target),sales,i.qty??'—'])row.append(el('td',v));row.children[2].className='positive';
+      const rateCell=el('td',''),rate=document.createElement('input');rate.type='number';rate.min='0';rate.max='100000';rate.step='any';rate.placeholder='Not measured';rate.value=i.rate??'';rate.setAttribute('aria-label','Estimated units/hour for '+i.name);rate.className='farm-rate';
+      rate.onchange=()=>{setRate(i.id,rate.value);render()};rateCell.append(rate);row.append(rateCell,el('td',i.gph!==null?money(i.gph):'—'));
+    }else{
+      for(const v of [money(i.cost),money(i.target),money(i.profit),i.roi.toFixed(1)+'%',sales,i.qty??'—'])row.append(el('td',v));row.children[3].className='positive';
+    }
+    row.append(scoreCell(i));body.append(row)
+  }
+  $('empty').hidden=list.length>0;
+  $('empty').textContent=isFarm?'No catalog materials match. Try another category, lower minimum sales or score, or scan a different market.':isCraft&&recipeError?'Crafting data unavailable. Try again later.':mode==='flip'&&profitable.length?'No matches with current filters. Try Show more flips or check your search and maximum cost.':mode==='flip'?'No positive estimated flips for this strategy after the AH cut. Try All opportunities or scan later.':'No profitable matches. Adjust the filters or choose a different market.';
+  $('limit').textContent=list.length>150?'Showing first 150 of '+list.length+' matching opportunities.':list.length+' matching opportunities.';
+}
+function exportFarm(){
+  if(!market||mode!=='farm'||!farmExport.length)return;
+  const cut=Math.min(100,Math.max(0,Number($('fee').value)||0))/100;
+  const data={schema:'404MarketScanner.farm-targets.v1',source:'Umbral Market',demo,createdAt:new Date().toISOString(),market:demo?null:{region:$('region').value,realm:$('realm').value,faction:$('faction').value,snapshotUnix:market.ts},ahCut:cut,currency:'copper',items:farmExport.map(i=>({itemId:Number(i.id),name:i.name,category:i.category,marketScore:i.score,confidence:i.scoring.confidence,estimatedSalesPerDay:i.sales??null,netUnitCopper:i.target,assumedUnitsPerHour:i.rate,estimatedNetCopperPerHour:i.gph}))};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='404MarketScanner-farm-targets.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 function populateProf(){
   const chips=$('professionChips');chips.replaceChildren();
   for(const name of PROFESSIONS){const button=el('button',professionName(name));button.type='button';button.className='profession-chip';button.setAttribute('aria-pressed',String(selectedProfessions.has(name)));button.onclick=()=>{const next=new Set(selectedProfessions);next.has(name)?next.delete(name):next.add(name);setProfessions(next)};chips.append(button)}
@@ -75,6 +125,7 @@ function populateProf(){
 }
 async function loadMarkets(){if(busy)return;lock(true);reset();$('realm').replaceChildren(new Option('Loading…',''));status('Fetching realm types…');try{const data=await api('/houses?region='+$('region').value);if(!Array.isArray(data.sets))throw Error('Unexpected houses response');$('realm').replaceChildren(new Option('Choose realm',''));for(const s of data.sets.filter(s=>!s.empty))$('realm').add(new Option(s.label,s.set));status('Choose the realm type and faction, then scan.')}catch(e){$('realm').replaceChildren(new Option('Unavailable',''));status('Could not load markets: '+e.message+'. Check your connection or try the demo.',true)}finally{lock(false)}}
 async function scan(){if(busy||!$('realm').value)return;lock(true);reset();status('Loading market prices…');try{const region=$('region').value,set=$('realm').value,faction=$('faction').value;const data=await api('/items?'+new URLSearchParams({region,set,faction}));market={items:rowsOf(data),ts:data.ts};status('Loading historical prices and recipes…');const results=await Promise.allSettled([api('/history?'+new URLSearchParams({region,house:data.house})),api('/recipes')]);historyError=results[0].status!=='fulfilled'||!Array.isArray(results[0].value?.fields)||!results[0].value?.items;history=historyError?null:results[0].value;recipeError=results[1].status!=='fulfilled'||!Array.isArray(results[1].value?.recipes);recipes=recipeError?[]:results[1].value.recipes;populateProf();render();const notes=[];if(historyError)notes.push('history unavailable');if(recipeError)notes.push('recipes unavailable');if(Date.now()-market.ts*1000>2*HOUR)notes.push('snapshot older than 2 hours');status('Loaded '+market.items.length.toLocaleString()+' item rows'+(notes.length?' · '+notes.join(' · '):'')+'. Responses cached locally for up to one hour.',notes.length>0)}catch(e){reset();status('Scan failed: '+e.message+'. Check your connection or try the demo.',true)}finally{lock(false)}}
-function loadDemo(){if(busy)return;demo=true;historyError=false;recipeError=false;const item=(id,name,minp,mkt,sold_per_day,qty)=>({id,name,minp,mkt,sold_per_day,qty,bkey:''});market={ts:Math.floor(Date.now()/1000),items:[item(4306,'Silk Cloth',700,1200,250,800),item(4338,'Mageweave Cloth',1000,1500,100,500),item(4339,'Bolt of Mageweave',10000,10500,22,55),item(12365,'Dense Stone',800,1600,80,400),item(12359,'Thorium Bar',8000,8900,75,140)]};history={fields:['minp','mkt'],items:{4306:[[700,1200],[800,1300],[700,1100]],12365:[[800,1500],[800,1700],[800,1600]],12359:[[8000,14000],[8000,15000],[8000,14000],[8000,13500],[8000,14500],[8000,13000]]}};recipes=[{name:'Bolt of Mageweave',profession:'tailoring',product:4339,qty:1,reagents:[[4338,4]]}];populateProf();render();status('DEMO ONLY — invented prices to demonstrate the scanner, not live Auction House data.')}
-$('markets').onclick=loadMarkets;$('scan').onclick=scan;$('demo').onclick=loadDemo;$('region').onchange=()=>{reset();$('realm').replaceChildren(new Option('Load markets first',''));$('scan').disabled=true;status('Load markets for the selected region.')};$('realm').onchange=()=>{reset();$('scan').disabled=!$('realm').value;status('Scan the selected realm.')};$('faction').onchange=()=>{reset();$('fee').value=$('faction').value==='neutral'?15:5;status('Scan the selected faction. Check the assumed AH fee.')};$('flip').onclick=()=>switchMode('flip');$('craft').onclick=()=>switchMode('craft');$('relaxFilters').onclick=()=>{if(mode!=='flip')return;for(const id of ['profit','roi','sales'])$(id).value='0';$('flipStrategy').value='both';render()};for(const id of ['search','budget','profit','roi','sales','fee','sort','flipStrategy'])$(id).addEventListener('input',render);$('allProfessions').onclick=()=>setProfessions([]);$('myProfessions').onclick=()=>setProfessions(MY_PROFESSIONS);populateProf();render();
+function loadDemo(){if(busy)return;demo=true;historyError=false;recipeError=false;const item=(id,name,minp,mkt,sold_per_day,qty)=>({id,name,minp,mkt,sold_per_day,qty,bkey:''});market={ts:Math.floor(Date.now()/1000),items:[item(4306,'Silk Cloth',700,1200,250,800),item(4338,'Mageweave Cloth',1000,1500,100,500),item(4339,'Bolt of Mageweave',10000,10500,22,55),item(12365,'Dense Stone',800,1600,80,400),item(12359,'Thorium Bar',8000,8900,75,140),item(13463,'Dreamfoil',2800,3200,85,180),item(10620,'Thorium Ore',2900,3100,120,240),item(8170,'Rugged Leather',2050,2300,100,150)]};history={fields:['minp','mkt'],items:{13463:[[2800,3200],[2800,3100],[2800,3150],[2800,3200],[2800,3000],[2800,3150],[2800,3200]],10620:[[2900,3100],[2900,3200],[2900,3150],[2900,3100],[2900,3000],[2900,3150],[2900,3100]],4306:[[700,1200],[800,1300],[700,1100]],12365:[[800,1500],[800,1700],[800,1600]],12359:[[8000,14000],[8000,15000],[8000,14000],[8000,13500],[8000,14500],[8000,13000]]}};recipes=[{name:'Bolt of Mageweave',profession:'tailoring',product:4339,qty:1,reagents:[[4338,4]]}];populateProf();render();status('DEMO ONLY — invented prices to demonstrate the scanner, not live Auction House data.')}
+$('markets').onclick=loadMarkets;$('scan').onclick=scan;$('demo').onclick=loadDemo;$('region').onchange=()=>{reset();$('realm').replaceChildren(new Option('Load markets first',''));$('scan').disabled=true;status('Load markets for the selected region.')};$('realm').onchange=()=>{reset();$('scan').disabled=!$('realm').value;status('Scan the selected realm.')};$('faction').onchange=()=>{reset();$('fee').value=$('faction').value==='neutral'?15:5;status('Scan the selected faction. Check the assumed AH fee.')};$('flip').onclick=()=>switchMode('flip');$('craft').onclick=()=>switchMode('craft');$('farm').onclick=()=>switchMode('farm');$('exportFarm').onclick=exportFarm;$('relaxFilters').onclick=()=>{if(mode!=='flip')return;for(const id of ['profit','roi','sales','minScore'])$(id).value='0';$('flipStrategy').value='both';render()};for(const id of ['search','budget','profit','roi','sales','fee','sort','flipStrategy','minScore','farmCategory','farmValue'])$(id).addEventListener('input',render);$('allProfessions').onclick=()=>setProfessions([]);$('myProfessions').onclick=()=>setProfessions(MY_PROFESSIONS);populateProf();$('sort').replaceChildren(...sortOptions.flip.map(([value,label])=>new Option(label,value)));render();
+
 

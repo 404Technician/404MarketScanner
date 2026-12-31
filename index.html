@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>404MarketScanner</title>
 <link rel="stylesheet" href="assets/styles.css"></head>
 <body><main>
-<header><div><h1><span>404</span>MarketScanner</h1><p>WoW Forever · Auction House opportunity finder</p></div><div class="chip">v0.1.0 · Alpha</div></header>
+<header><div><h1><span>404</span>MarketScanner</h1><p>WoW Forever · Auction House opportunity finder</p></div><div class="chip">v0.2.0 · Alpha</div></header>
 <section class="panel"><div class="controls">
 <label>Region<select id="region"><option value="eu">Europe</option><option value="us">Americas</option></select></label>
 <label>Realm type<select id="realm"><option value="">Load markets first</option></select></label>
@@ -18,9 +18,9 @@
 <label>Minimum ROI (%)<input id="roi" type="number" min="0" value="15"></label>
 <label>Min. est. sales/day<input id="sales" type="number" min="0" step=".1" value="1"></label>
 <label>AH cut (%)<input id="fee" type="number" min="0" max="100" step=".5" value="5"></label>
-<label id="professionLabel" hidden>Profession<select id="profession"><option value="">All professions</option></select></label>
-<label>Sort by<select id="sort"><option value="profit">Net profit</option><option value="roi">ROI</option><option value="sales">Est. sales/day</option></select></label>
-</div><p id="method"></p></section>
+
+<label>Sort by<select id="sort"><option value="score">Opportunity Score</option><option value="profit">Net profit</option><option value="roi">ROI</option><option value="sales">Est. sales/day</option></select></label>
+</div><fieldset id="professionLabel" hidden><legend>Professions</legend><div class="profession-tools"><button id="allProfessions" type="button">All professions</button><button id="myProfessions" type="button" title="Tailoring, Enchanting, Engineering, Mining and Herbalism">My professions</button><span id="professionStatus" aria-live="polite"></span></div><div id="professionChips" class="profession-chips"></div></fieldset><p id="method"></p><details class="score-explainer"><summary>How Opportunity Score works</summary><p>Score 0–100: profit (30%), ROI (25%), estimated sales (25%), low upfront cost (10%) and low listed supply relative to sales (10%). Unknown sales data lowers the score. Scores are heuristic, not a probability of sale. Crafting cooldowns and recipe access are not included.</p></details></section>
 <div class="metrics"><div class="metric"><span>Opportunities</span><b id="count">—</b></div><div class="metric"><span>Best estimated profit</span><b class="positive" id="best">—</b></div><div class="metric"><span>Market snapshot</span><b id="fresh" style="font-size:17px">Not loaded</b></div></div>
 <section class="panel"><div class="tablewrap"><table><thead id="head"></thead><tbody id="results"></tbody></table><div class="empty" id="empty">Run a scan to find opportunities.</div></div><p id="limit" class="foot"></p></section>
 <p class="foot"><a href="https://umbralmarket.com/forever" target="_blank" rel="noopener">Data by Umbral Market</a> · Estimates, not guaranteed sales. AH cut is editable; deposits, relisting costs, cooldowns, recipe access and price impact are excluded. Verify prices and stack sizes in game before buying.</p>

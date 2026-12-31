@@ -2,12 +2,14 @@
 
 WoW Forever Auction House Intelligence — a browser-based market scanner.
 
-## Features (v0.1.0-alpha)
+## Features (v0.2.0-alpha)
 
 - Scan the current market by region, realm type and faction.
 - Find potential item flips using current and historical market data.
 - Estimate crafting costs and profits using available recipes and market prices.
 - Filter by maximum cost, minimum net profit, ROI, estimated daily sales and profession.
+- Select multiple crafting professions at once, with a saved selection and a My professions shortcut (Tailoring, Enchanting, Engineering, Mining, Herbalism).
+- Rank opportunities by a heuristic 0–100 score: profit (30%), ROI (25%), estimated sales (25%), affordability (10%) and supply relative to sales (10%).
 - Cache API responses for up to one hour in the browser.
 - Explore the disconnected demo with clearly labeled sample prices.
 
@@ -26,6 +28,10 @@ Open http://localhost:8000. No API key, build step or backend required.
 ## Data
 
 [Data by Umbral Market](https://umbralmarket.com/forever) — [API documentation](https://umbralmarket.com/forever/developers). Source data refreshes approximately hourly. Please respect the provider's cache and attribution requirements.
+
+## Opportunity Score
+
+Each score component is normalized. Profit, ROI and sales use saturating curves with half-scores at 3g, 40% ROI and 10 sales/day (crafting sales are divided by output quantity). Affordability falls as cost increases, with a half-score at 10g. Supply pressure falls as estimated days of supply increases, with a half-score at three days. Unknown sales data receives zero demand and supply-pressure points. This is a relative ranking heuristic, not a calibrated probability or guaranteed profit.
 
 ## Limitations
 

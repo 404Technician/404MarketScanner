@@ -7,3 +7,5 @@ fieldset#professionLabel{margin:18px 0 12px;border:1px solid var(--line);border-
 .quiet{color:var(--accent);font-weight:550}.quiet[hidden]{display:none}#filterInfo:empty{display:none}
 
 [hidden]{display:none!important}.tabs{flex-wrap:wrap}.score-detail{display:inline-block;text-align:left;min-width:70px}.score-detail summary{cursor:pointer;font-weight:750;color:inherit}.score-breakdown{margin-top:8px;min-width:230px;padding:12px;background:#0b1422;border:1px solid var(--line);border-radius:8px;color:var(--text);font-weight:400;white-space:normal}.score-breakdown strong{display:block;color:var(--accent);font-size:12px;margin-bottom:8px}.score-factor{display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-size:12px}.score-breakdown small{white-space:normal;font-size:11px}.farm-rate{width:125px!important;min-height:32px;padding:6px 8px}#farmTools{margin:14px 0 8px}#farmTools .foot{margin-left:8px}#minScore{width:92px}
+
+fieldset#farmCategoryLabel{margin:18px 0 12px;border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}#gatheringStatus,.farm-other-label{font-size:12px;color:var(--muted)}

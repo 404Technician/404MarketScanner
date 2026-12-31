@@ -2,7 +2,7 @@
 
 WoW Forever Auction House Intelligence — a browser-based market scanner.
 
-## Features (v0.3.0-alpha)
+## Features (v0.3.1-alpha)
 
 - Scan the current market by region, realm type and faction.
 - Find potential item flips using the current market spread or a separately labeled historical recovery target (90% of the recent historical median with at least five valid days). Historical recovery earns a 20% score penalty because a price rebound is uncertain.
@@ -37,7 +37,7 @@ Smart Score weights for flipping/crafting: net profit 20%, ROI 15%, estimated de
 
 ## Farming Advisor
 
-The initial catalog matches known classic raw-material item IDs, not name fragments. It is intentionally incomplete; additional WoW Forever materials should be added only after verifying acquisition. Categories: Herbalism, Mining, Skinning, Fishing, Cloth / mobs and Elementals / mobs. Crafted bars, bolts and other processed materials are excluded. Mining includes gatherable byproducts (e.g. gems).
+The initial catalog matches known classic raw-material item IDs, not name fragments. It is intentionally incomplete; additional WoW Forever materials should be added only after verifying acquisition. Select one or multiple gathering professions (Herbalism, Mining, Skinning, Fishing) or other farming categories (Cloth / mobs and Elementals / mobs). All farming clears the selection; My gathering professions selects Herbalism and Mining. Selections are saved independently of crafting professions. Crafted bars, bolts and other processed materials are excluded. Mining includes gatherable byproducts (e.g. gems).
 
 Net unit value = lower of the current lowest listed price and the historical median (when at least five valid days are available), less AH cut. Market Score weights: net unit value 30%, estimated demand 30%, competition 15%, price stability 25%, with the same confidence factor. The score is a market-side ranking, not a measure of farming difficulty or yield.
 

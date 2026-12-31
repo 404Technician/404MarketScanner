@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>404MarketScanner</title>
-<link rel="stylesheet" href="assets/styles.css?v=0.3.0"></head>
+<link rel="stylesheet" href="assets/styles.css?v=0.3.1"></head>
 <body><main>
-<header><div><h1><span>404</span>MarketScanner</h1><p>WoW Forever · Auction House opportunity finder</p></div><div class="chip">v0.3.0 · Alpha</div></header>
+<header><div><h1><span>404</span>MarketScanner</h1><p>WoW Forever · Auction House opportunity finder</p></div><div class="chip">v0.3.1 · Alpha</div></header>
 <section class="panel"><div class="controls">
 <label>Region<select id="region"><option value="eu">Europe</option><option value="us">Americas</option></select></label>
 <label>Realm type<select id="realm"><option value="">Load markets first</option></select></label>
@@ -20,15 +20,19 @@
 <label>AH cut (%)<input id="fee" type="number" min="0" max="100" step=".5" value="5"></label>
 
 <label id="flipStrategyLabel">Flip strategy<select id="flipStrategy"><option value="both">All opportunities</option><option value="spread">Current market spread</option><option value="recovery">Historical recovery</option></select></label>
-<label id="farmCategoryLabel" hidden>Farming category<select id="farmCategory"><option value="">All categories</option><option>Herbalism</option><option>Mining</option><option>Skinning</option><option>Cloth / mobs</option><option>Elementals / mobs</option><option>Fishing</option></select></label>
+
 <label id="farmValueLabel" hidden>Min. net unit value (g)<input id="farmValue" type="number" min="0" step=".01" value="0"></label>
 <label>Min. score<input id="minScore" type="number" min="0" max="100" step="1" value="0"></label>
 <label>Sort by<select id="sort"><option value="score">Opportunity Score</option><option value="profit">Net profit</option><option value="roi">ROI</option><option value="sales">Est. sales/day</option></select></label>
 <button id="relaxFilters" type="button" class="quiet">Show more flips</button>
-</div><fieldset id="professionLabel" hidden><legend>Professions</legend><div class="profession-tools"><button id="allProfessions" type="button">All professions</button><button id="myProfessions" type="button" title="Tailoring, Enchanting, Engineering, Mining and Herbalism">My professions</button><span id="professionStatus" aria-live="polite"></span></div><div id="professionChips" class="profession-chips"></div></fieldset><div id="farmTools" hidden><button id="exportFarm" type="button" disabled>Export farm targets (JSON)</button> <span class="foot">Saved rates are local to this browser and market.</span></div><p id="method"></p><p id="filterInfo" class="foot"></p><details class="score-explainer"><summary>How Opportunity Score works</summary><p>Smart Score 0–100: net profit (20%), ROI (15%), demand (25%), competition (15%), price stability (20%) and affordability (5%). Farming uses net value (30%), demand (30%), competition (15%) and stability (25%). Missing data reduces confidence and score; historical recovery receives a further 20% penalty. Click a score to see its breakdown, confidence and risk. Scores are ranking heuristics, not probabilities of sale.</p></details></section>
+</div><fieldset id="professionLabel" hidden><legend>Professions</legend><div class="profession-tools"><button id="allProfessions" type="button">All professions</button><button id="myProfessions" type="button" title="Tailoring, Enchanting, Engineering, Mining and Herbalism">My professions</button><span id="professionStatus" aria-live="polite"></span></div><div id="professionChips" class="profession-chips"></div></fieldset><fieldset id="farmCategoryLabel" hidden><legend>Gathering professions</legend>
+<div class="profession-tools"><button id="allGathering" type="button" aria-pressed="true">All farming</button><button id="myGathering" type="button" aria-pressed="false" title="Herbalism and Mining">My gathering professions</button><span id="gatheringStatus" aria-live="polite"></span></div>
+<div class="profession-chips"><button class="profession-chip" id="gatherHerbalism" type="button" aria-pressed="false">Herbalism</button><button class="profession-chip" id="gatherMining" type="button" aria-pressed="false">Mining</button><button class="profession-chip" id="gatherSkinning" type="button" aria-pressed="false">Skinning</button><button class="profession-chip" id="gatherFishing" type="button" aria-pressed="false">Fishing</button></div>
+<div class="profession-chips"><span class="farm-other-label">Other farming</span><button class="profession-chip" id="gatherCloth" type="button" aria-pressed="false">Cloth / mobs</button><button class="profession-chip" id="gatherElementals" type="button" aria-pressed="false">Elementals / mobs</button></div>
+</fieldset><div id="farmTools" hidden><button id="exportFarm" type="button" disabled>Export farm targets (JSON)</button> <span class="foot">Saved rates are local to this browser and market.</span></div><p id="method"></p><p id="filterInfo" class="foot"></p><details class="score-explainer"><summary>How Opportunity Score works</summary><p>Smart Score 0–100: net profit (20%), ROI (15%), demand (25%), competition (15%), price stability (20%) and affordability (5%). Farming uses net value (30%), demand (30%), competition (15%) and stability (25%). Missing data reduces confidence and score; historical recovery receives a further 20% penalty. Click a score to see its breakdown, confidence and risk. Scores are ranking heuristics, not probabilities of sale.</p></details></section>
 <div class="metrics"><div class="metric"><span>Opportunities</span><b id="count">—</b></div><div class="metric"><span id="bestLabel">Best estimated profit</span><b class="positive" id="best">—</b></div><div class="metric"><span>Market snapshot</span><b id="fresh" style="font-size:17px">Not loaded</b></div></div>
 <section class="panel"><div class="tablewrap"><table><thead id="head"></thead><tbody id="results"></tbody></table><div class="empty" id="empty">Run a scan to find opportunities.</div></div><p id="limit" class="foot"></p></section>
 <p class="foot"><a href="https://umbralmarket.com/forever" target="_blank" rel="noopener">Data by Umbral Market</a> · Estimates, not guaranteed sales. AH cut is editable; deposits, relisting costs, cooldowns, recipe access and price impact are excluded. Verify prices and stack sizes in game before buying.</p>
 </main>
-<script src="assets/intelligence.js?v=0.3.0" defer></script><script src="assets/app.js?v=0.3.0" defer></script></body></html>
+<script src="assets/intelligence.js?v=0.3.1" defer></script><script src="assets/app.js?v=0.3.1" defer></script></body></html>
 

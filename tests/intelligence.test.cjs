@@ -10,7 +10,7 @@ class Element {
 const elements=Object.fromEntries([...html.matchAll(/<(\w+)[^>]*\bid="([^"]+)"[^>]*>/g)].map(([all,tag,id])=>[id,new Element(tag,all.match(/\bvalue="([^"]+)"/)?.[1]||'')]));
 Object.assign(elements.region,{value:'eu'});elements.realm.value='pve';elements.faction.value='horde';elements.flipStrategy.value='both';
 const storage=new Map(), ctx=vm.createContext({console,document:{getElementById:id=>elements[id],createElement:tag=>new Element(tag)},Option:function(text,value){return new Element('option',value)},localStorage:{getItem:key=>storage.get(key),setItem:(key,v)=>storage.set(key,v)},URL,Blob,setTimeout});
-vm.runInContext(fs.readFileSync('assets/intelligence.js','utf8')+'\n'+fs.readFileSync('assets/planner.js','utf8')+'\n'+fs.readFileSync('assets/app.js','utf8'),ctx);
+vm.runInContext(fs.readFileSync('assets/intelligence.js','utf8')+'\n'+fs.readFileSync('assets/planner.js','utf8')+'\n'+fs.readFileSync('assets/market-tools.js','utf8')+'\n'+fs.readFileSync('assets/app.js','utf8'),ctx);
 const run=x=>vm.runInContext(x,ctx);
 assert.equal(elements.count.textContent,'—');
 run('loadDemo()');assert.ok(Number(elements.count.textContent)>0);
@@ -61,3 +61,31 @@ run("persistWatch({13463:{id:13463,name:'Dreamfoil',target:2000}});renderWatch()
 run("demo=false");assert.equal(run('Object.keys(currentWatch()).length'),0);run("demo=true;toggleWatch({id:13463});renderWatch()");assert.equal(elements.watchRows.children.length,0);
 run("switchMode('farm')");assert.equal(elements.standardFilters.hidden,false);assert.equal(elements.watchPanel.hidden,true);assert.equal(elements.minScore.value,'100');
 console.log('PASS: Planner budget, stock limits, shared input aggregation, duplicate outputs, Watch target status, local storage scope, tab switching.');
+
+// Disenchant estimates and missing-price behavior.
+assert.equal(run("disenchantOutcomes({q:2,cls:4,inv:5,ilvl:12})[0].p"),.8);
+assert.equal(run("disenchantOutcomes({q:2,cls:2,inv:13,ilvl:12})[0].p"),.2);
+assert.equal(run("disenchantOutcomes({q:4,cls:4,inv:5,ilvl:40})[0].id"),11177);
+assert.equal(run("disenchantOutcomes({q:2,cls:4,inv:19,ilvl:20})"),null);
+assert.equal(run("disenchantOutcomes({q:2,cls:4,inv:5,ilvl:80})"),null);
+const de=run('computeDisenchant(market.items,.05)');
+assert.equal(de.eligible,1);assert.equal(de.rows.length,1);assert.ok(Math.abs(de.rows[0].expected-655.5)<.00001);
+assert.equal(de.rows[0].worst,380);assert.equal(de.rows[0].worstProfit,260);
+assert.equal(run("computeDisenchant(market.items.filter(i=>i.id!==10938),.05).unpriced"),1);
+run("switchMode('disenchant')");assert.equal(elements.standardFilters.hidden,true);assert.equal(elements.disenchantPanel.hidden,false);assert.equal(elements.deRows.children.length,1);
+// Vendor fees apply only to auction resale; custom prices override references.
+const ven=run('vendorMatches(market.items,DEMO_VENDOR_CATALOG,.05,"horde")');
+assert.equal(ven.rows.length,2);assert.equal(ven.rows.find(i=>i.direction==='buy').profit,365);assert.equal(ven.rows.find(i=>i.direction==='sell').profit,400);
+assert.equal(run("vendorMatches(market.items,[{name:'Silk Cloth',price:100,direction:'buy',side:'alliance'}],.05,'horde').rows.length"),0);
+run("switchMode('vendor')");assert.equal(elements.disenchantPanel.hidden,true);assert.equal(elements.vendorRows.children.length,2);
+run("saveVendorEntries([])");elements.vendorItem.value='4306';elements.vendorCustomDirection.value='buy';elements.vendorCustomPrice.value='.05';elements.vendorCustomNote.value='Test';run('addVendorPrice()');assert.equal(run('customVendorEntries()[0].price'),500);
+elements.vendorImportText.value='12365,sell,0.2,Test\ninvalid,buy,0.1';run('importVendorPrices()');assert.equal(run('customVendorEntries().length'),2);assert.ok(elements.vendorCustomStatus.textContent.includes('1 invalid'));
+assert.equal(run('vendorMatches(market.items,[...DEMO_VENDOR_CATALOG,...customVendorEntries()],.05,"horde").rows.find(i=>i.id===4306).cost'),500);
+// Trends use distinct completed week windows, require sufficient data, and retain missing values.
+const trend=run("trendRows([{id:1,name:'Test',mkt:200,chg24:-5,qty:20}],{fields:['mkt','qty'],items:{1:[...Array(7).fill([100,10]),...Array(7).fill([150,20]),[999,999]]}})[0]");
+assert.equal(trend.week,50);assert.equal(trend.supply,100);assert.equal(trend.day,-5);assert.equal(trend.samples,14);
+assert.equal(run("trendRows([{id:1,name:'Test',mkt:200}],null)[0].week"),null);
+run("switchMode('trends')");assert.equal(elements.vendorPanel.hidden,true);assert.equal(elements.trendsPanel.hidden,false);assert.equal(elements.trendRows.children.length,2);
+elements.trendDirection.value='down';run('renderTrends()');assert.equal(elements.trendRows.children.length,1);
+run("switchMode('flip')");assert.equal(elements.standardResults.hidden,false);assert.equal(elements.trendsPanel.hidden,true);
+console.log('PASS: disenchant probabilities and missing material handling, vendor direction/fees/import/override and market trend windows and filters.');

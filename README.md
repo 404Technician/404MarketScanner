@@ -2,7 +2,7 @@
 
 WoW Forever Auction House Intelligence — a browser-based market scanner.
 
-## Features (v0.4.1-alpha)
+## Features (v0.5.0-alpha)
 
 - Scan the current market by region, realm type and faction.
 - Find potential item flips using the current market spread or a separately labeled historical recovery target (90% of the recent historical median with at least five valid days). Historical recovery earns a 20% score penalty because a price rebound is uncertain.
@@ -17,6 +17,24 @@ WoW Forever Auction House Intelligence — a browser-based market scanner.
 
 - Gold Planner: budget-limited ranked shortlist for current flips and crafting, with optional historical recovery. Includes an aggregated, copyable shopping list and projected net profit.
 - Market Watch: watch items across the scanner, save a per-unit maximum buy price, and check target status on subsequent scans.
+
+- Disenchanting Scanner: estimate expected and lowest modeled outcome profit from gear and material prices.
+- Vendor Arbitrage: compare NPC-to-AH and AH-to-NPC prices with a small cited starter catalog, plus user-entered and bulk-imported prices.
+- Market Trends: compare 24-hour price changes, completed week median prices and supply, with movement/category/demand filters.
+
+## Disenchanting Scanner
+
+Uses the auction feed's item class, inventory slot, quality and item level, joined to material prices. The initial table is a **Classic 1.12 probability model, not verified Forever drop rates**, based on the [Legacy of Warcraft disenchant table](https://legacyofwarcraft.com/db/forever/professions/disenchanting.html). It covers selected ordinary equipment slots and item levels 5–65; ambiguous slots and unmodeled bands are excluded. The average of each quantity range is used for expected yield. Gear variants are excluded. Net material value uses the lower of current lowest listing and historical median when at least five past daily observations exist, less the AH cut. The lowest modeled result uses the smallest quantity of each possible material and takes the minimum proceeds. This is not a guaranteed floor, because actual Forever drops, disenchant eligibility, required skill, sale prices and deposits may differ. All possible material prices must be present before calculating an estimate. No items are purchased or disenchanted automatically.
+
+## Vendor Arbitrage
+
+The AH API does not include NPC prices. The initial catalog is deliberately small: materials and two recipe references from [ForeverDB](https://foreverdb.net) (Tunkk, Basket of Textile Supplies, Vizzklick), plus a selection of reference vendor sell prices from [BootyBayBroker](https://bootybaybroker.com/forever/deals?page=2). Confirm each source, gold-per-unit price, faction access, recipe requirements, stock and stack size. Starter items match exact unambiguous English names in the AH feed. Faction-specific starter vendors are excluded for a neutral AH because the character faction is unknown. Use custom prices for locally verified values. Vendor → AH compares documented vendor cost to conservative AH resale after fees; AH → vendor compares lowest listing to vendor sell price, with no AH fee. Profit is per unit; listed quantity at the lowest auction price is unknown. No fictional source values appear in live scans; the demo has isolated invented examples.
+
+The verified-price editor supports an item ID or exact listed name, buy/sell direction, gold per unit, and source note. Bulk import supports CSV rows `itemId,buy|sell,gold,source`, with optional header, up to 10,000 rows per import. Item IDs not currently listed are kept for future scans. Custom prices are local to the browser and override a starter price for the same item and direction. Demo custom prices are separate. No paid API key or backend required. No claim of comprehensive NPC coverage.
+
+## Market Trends
+
+24-hour price movement uses the feed's reported market-value change. The 7-day trend compares two successive completed 7-day windows using their median daily market values, with at least four valid observations in each. Listed quantity is compared the same way, where a positive baseline exists. Current market value versus a 14-day median is shown when five daily samples exist. Incomplete current UTC day is excluded. No missing observations are replaced by zero. Estimated current sales/day is a demand filter, not historical sales growth; rising prices and declining supply are signals, not forecasts or profits. Items can be added to Market Watch from all three new modules.
 
 ## Gold Planner
 

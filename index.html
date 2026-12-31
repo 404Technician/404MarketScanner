@@ -1,16 +1,16 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>404MarketScanner</title>
-<link rel="stylesheet" href="assets/styles.css?v=0.4.1"></head>
+<link rel="stylesheet" href="assets/styles.css?v=0.5.0"></head>
 <body><main>
-<header><div><h1><span>404</span>MarketScanner</h1><p>WoW Forever · Auction House opportunity finder</p></div><div class="chip">v0.4.1 · Alpha</div></header>
+<header><div><h1><span>404</span>MarketScanner</h1><p>WoW Forever · Auction House opportunity finder</p></div><div class="chip">v0.5.0 · Alpha</div></header>
 <section class="panel"><div class="controls">
 <label>Region<select id="region"><option value="eu">Europe</option><option value="us">Americas</option></select></label>
 <label>Realm type<select id="realm"><option value="">Load markets first</option></select></label>
 <label>Faction<select id="faction"><option value="horde">Horde</option><option value="alliance">Alliance</option><option value="neutral">Blackwater</option></select></label>
 <button id="markets">Load markets</button><button id="scan" class="primary" disabled>Scan market</button><button id="demo">Try demo</button></div>
 <div class="status" id="status" role="status">Load markets, choose your realm and scan. No login required.</div></section>
-<div class="tabs"><button class="active" id="flip">Flipping</button><button id="craft">Crafting</button><button id="farm">Farming Advisor</button><button id="plan">Gold Planner</button><button id="watch">Market Watch</button></div>
+<div class="tabs"><button class="active" id="flip">Flipping</button><button id="craft">Crafting</button><button id="farm">Farming Advisor</button><button id="plan">Gold Planner</button><button id="watch">Market Watch</button><button id="disenchant">Disenchanting</button><button id="vendor">Vendor Arbitrage</button><button id="trends">Market Trends</button></div>
 <section class="panel" id="standardFilters"><div class="controls">
 <label>Search<input id="search" placeholder="Item or recipe"></label>
 <label id="budgetLabel">Max. cost (g, 0 = any)<input id="budget" type="number" min="0" step="1" value="0"></label>
@@ -48,8 +48,38 @@
 <div class="panel"><div class="section-title"><h2>Shopping list</h2><button id="copyPlan" type="button" disabled>Copy list</button></div><div class="tablewrap"><table><thead><tr><th>Item</th><th>Units to buy</th><th>Estimated cost</th></tr></thead><tbody id="planShopping"></tbody></table></div><p class="foot">Shared crafting inputs are combined. Lowest buyouts may require buying a larger stack. Check all quantities, recipes, cooldowns and prices in game before trading.</p></div></section>
 <section id="watchPanel" hidden><div class="panel"><h2>Market Watch</h2><p>Use the Watch button beside an item in the scanner. Set your own maximum buy price in gold; on the next scan we flag whether the current low price meets it.</p><p id="watchInfo" class="foot" role="status"></p></div>
 <div class="panel"><div class="tablewrap"><table><thead><tr><th>Item</th><th>Lowest buyout / unit</th><th>Historical median</th><th>Buy target (g)</th><th>Status</th><th>Remove</th></tr></thead><tbody id="watchRows"></tbody></table></div><div class="empty" id="watchEmpty">Scan a market and watch items to get started.</div><p class="foot">Watchlists are stored in this browser per market. Targets are checked only after you load a scan; this is not a background notification service.</p></div></section>
+<section id="disenchantPanel" hidden>
+<div class="panel"><h2>Disenchanting Scanner</h2><p>Compare the lowest gear buyout with the expected net value of enchanting materials. Uses <a href="https://legacyofwarcraft.com/db/forever/professions/disenchanting.html" target="_blank" rel="noopener">Classic probability tables</a> as an estimate; Forever outcomes may differ. Check the item can be disenchanted and your skill in game.</p>
+<div class="controls">
+<label>Search gear<input id="deSearch" placeholder="Item name"></label>
+<label>Quality<select id="deQuality"><option value="">All qualities</option><option value="2">Uncommon</option><option value="3">Rare</option><option value="4">Epic</option></select></label>
+<label>Equipment<select id="deClass"><option value="">Armor &amp; weapons</option><option value="4">Armor</option><option value="2">Weapons</option></select></label>
+<label>Max. cost (g, 0 = any)<input id="deBudget" type="number" min="0" step=".1" value="0"></label>
+<label>Min. expected profit (g)<input id="deProfit" type="number" min="0" step=".05" value=".05"></label>
+<label>Min. ROI (%)<input id="deRoi" type="number" min="0" value="10"></label>
+<label>Sort<select id="deSort"><option value="profit">Expected profit</option><option value="roi">ROI</option><option value="worstProfit">Lowest-outcome profit</option></select></label>
+<label class="inline-check"><input id="deWorst" type="checkbox"> Only positive lowest modeled outcome</label>
+</div><p id="deInfo" class="foot" role="status"></p></div>
+<div class="panel"><div class="tablewrap"><table><thead><tr><th>Gear / item level</th><th>Lowest buyout</th><th>Expected net materials</th><th>Expected profit</th><th>Lowest-outcome profit</th><th>ROI</th><th>Units listed</th><th>Possible materials</th></tr></thead><tbody id="deRows"></tbody></table></div><p class="empty" id="deEmpty">Run a scan first.</p></div></section>
+<section id="vendorPanel" hidden>
+<div class="panel"><h2>Vendor Arbitrage</h2><p>Compare vendor buy and sell prices with the Auction House. Starter references from <a href="https://foreverdb.net" target="_blank" rel="noopener">ForeverDB</a> and <a href="https://bootybaybroker.com/forever/deals" target="_blank" rel="noopener">BootyBayBroker</a> are not live vendor quotes. Verify price per unit, stock, access and any requirements in game.</p>
+<div class="controls">
+<label>Direction<select id="vendorDirection"><option value="">Both directions</option><option value="buy">Vendor → AH</option><option value="sell">AH → Vendor</option></select></label>
+<label>Search<input id="vendorSearch" placeholder="Item name"></label>
+<label>Min. profit (g)<input id="vendorProfit" type="number" min="0" step=".01" value="0"></label>
+<label>Sort<select id="vendorSort"><option value="profit">Net profit / unit</option><option value="roi">ROI</option><option value="sales">Est. AH sales/day</option></select></label>
+<label class="inline-check"><input id="vendorAll" type="checkbox"> Show unprofitable comparisons</label></div>
+<p id="vendorInfo" class="foot" role="status"></p>
+<details><summary>Add a verified price or import a price list</summary><p>Enter an exact item ID or name from the current market. Prices are per unit, in gold. Custom entries override the starter reference for the same item and direction.</p>
+<div class="controls"><label>Item ID or name<input id="vendorItem" placeholder="Item ID or exact name"></label><label>Vendor price type<select id="vendorCustomDirection"><option value="buy">Vendor sells to you</option><option value="sell">Vendor pays you</option></select></label><label>Price (g)<input id="vendorCustomPrice" type="number" min=".0001" step=".0001"></label><label>Vendor / source<input id="vendorCustomNote" placeholder="Where verified"></label><button id="vendorAdd" type="button">Save price</button></div>
+<p class="foot">For bulk import, paste one row per item: item ID, buy or sell, gold per unit, optional source. Example: 2320,buy,0.001,Checked in game.</p><textarea id="vendorImportText" rows="3" placeholder="itemId,direction,gold,source"></textarea><button id="vendorImport" type="button">Import prices</button><p id="vendorCustomStatus" class="foot" role="status"></p><div id="vendorCustomList" class="custom-price-list"></div></details></div>
+<div class="panel"><div class="tablewrap"><table><thead><tr><th>Item / vendor</th><th>Direction</th><th>Buy / unit</th><th>Net resale / unit</th><th>Profit / unit</th><th>ROI</th><th>Est. AH sales/day</th><th>Units listed</th></tr></thead><tbody id="vendorRows"></tbody></table></div><p id="vendorEmpty" class="empty">Run a scan first.</p></div></section>
+<section id="trendsPanel" hidden>
+<div class="panel"><h2>Market Trends</h2><p>Find rising and falling market values. The 7-day trend compares completed recent and previous 7-day median prices (four or more observations per week). Supply change uses listed units, not historical sales. Movement is not a forecast.</p>
+<div class="controls"><label>Search<input id="trendSearch" placeholder="Item name"></label><label>Period<select id="trendPeriod"><option value="day">24 hours</option><option value="week">7 days</option></select></label><label>Direction<select id="trendDirection"><option value="">Both</option><option value="up">Rising</option><option value="down">Falling</option></select></label><label>Item category<select id="trendClass"><option value="">All items</option><option value="7">Trade goods</option><option value="2">Weapons</option><option value="4">Armor</option><option value="9">Recipes</option><option value="0">Consumables</option></select></label><label>Min. absolute change (%)<input id="trendChange" type="number" min="0" value="10"></label><label>Min. est. sales/day<input id="trendSales" type="number" min="0" value="5"></label><label>Sort<select id="trendSort"><option value="movement">Largest movement</option><option value="up">Biggest gainers</option><option value="down">Biggest decliners</option><option value="sales">Est. sales/day</option></select></label></div><p id="trendInfo" class="foot" role="status"></p></div>
+<div class="panel"><div class="tablewrap"><table><thead><tr><th>Item</th><th>Market value</th><th>24h price</th><th>7d price</th><th>7d supply</th><th>Vs 14d median</th><th>Est. sales/day</th><th>Units listed</th></tr></thead><tbody id="trendRows"></tbody></table></div><p id="trendEmpty" class="empty">Run a scan first.</p></div></section>
 <p class="foot"><a href="https://umbralmarket.com/forever" target="_blank" rel="noopener">Data by Umbral Market</a> · Estimates, not guaranteed sales. AH cut is editable; deposits, relisting costs, cooldowns, recipe access and price impact are excluded. Verify prices and stack sizes in game before buying.</p>
 </main>
-<script src="assets/intelligence.js?v=0.4.1" defer></script><script src="assets/planner.js?v=0.4.1" defer></script><script src="assets/app.js?v=0.4.1" defer></script></body></html>
+<script src="assets/intelligence.js?v=0.5.0" defer></script><script src="assets/planner.js?v=0.5.0" defer></script><script src="assets/market-tools.js?v=0.5.0" defer></script><script src="assets/app.js?v=0.5.0" defer></script></body></html>
 
 

@@ -98,3 +98,12 @@ assert.equal(run("rankZones([{id:10620,category:'Mining',name:'Thorium Ore',scor
 assert.equal(run("rankZones([{id:10620,category:'Mining',name:'Thorium Ore',score:80,target:1000}],{skills:{Mining:300},query:'Hyjal'})[0].score"),48);
 run("farmView='materials';render()");assert.equal(elements.standardResults.hidden,false);assert.equal(elements.zonePanel.hidden,true);
 console.log('Zone Advisor tests passed');
+
+const darkIronTest="rankZones([{id:11370,category:'Mining',name:'Dark Iron Ore',score:80,target:1000}],{skills:{Mining:230}})";
+assert.deepEqual(Array.from(run(darkIronTest),z=>z.name),['Burning Steppes','Searing Gorge']);
+assert.equal(run(darkIronTest.replace('Mining:230','Mining:229')).length,0);
+assert.equal(run(darkIronTest+'[0].targets[0].nodes[0].node'),'Dark Iron Deposit');
+run("market.items.push({id:11370,name:'Dark Iron Ore',minp:5000,mkt:5000,sold_per_day:50,qty:200,bkey:''});setGathering(['Mining']);farmView='zones';$('search').value='Dark Iron Ore';$('zoneMineSkill').value=230;render()");
+assert.equal(elements.zoneCards.children.length,2);
+run("$('zoneMineSkill').value=229;render()");assert.equal(elements.zoneCards.children.length,0);
+console.log('PASS: Dark Iron Ore zone mapping, market search and Mining 230 requirement.');

@@ -5,9 +5,9 @@
 const ZONE_HERBS={
   peace:[2447,1],silverleaf:[765,1],earth:[2449,15],mageroyal:[785,50],briar:[2450,70],kelp:[3820,85],bruise:[2453,100],steel:[3355,115],grave:[3369,120],kings:[3356,125],life:[3357,150],fade:[3818,160],goldthorn:[3821,170],khadgar:[3358,185],fire:[4625,205],purple:[8831,210],arthas:[8836,220],sun:[8838,230],blind:[8839,235],ghost:[8845,245],sansam:[13464,260],dream:[13463,270],silversage:[13465,280],plague:[13466,285],ice:[13467,290],lotus:[13468,300],demonsage:[248821,300],marefoil:[248823,300]
 };
-const ZONE_ORES={copper:[2770,1],tin:[2771,65],silver:[2775,75],iron:[2772,125],gold:[2776,155],mithril:[3858,175],true:[7911,230],small:[10620,245],rich:[10620,275],heavy:[10620,300],oozeSmall:[10620,245],oozeRich:[10620,275],oozeTrue:[7911,230]};
+const ZONE_ORES={copper:[2770,1],tin:[2771,65],silver:[2775,75],iron:[2772,125],gold:[2776,155],mithril:[3858,175],true:[7911,230],darkIron:[11370,230],small:[10620,245],rich:[10620,275],heavy:[10620,300],oozeSmall:[10620,245],oozeRich:[10620,275],oozeTrue:[7911,230]};
 function zoneResources(entries,lookup,category){
-  return entries.map(([key,spots])=>({id:lookup[key][0],skill:lookup[key][1],category,spots,node:key==='small'?'Small Thorium Vein':key==='rich'?'Rich Thorium Vein':key==='heavy'?'Heavy Thorium Vein':key==='oozeSmall'?'Ooze Covered Thorium Vein':key==='oozeRich'?'Ooze Covered Rich Thorium Vein':key==='oozeTrue'?'Ooze Covered Truesilver Deposit':null}));
+  return entries.map(([key,spots])=>({id:lookup[key][0],skill:lookup[key][1],category,spots,node:key==='darkIron'?'Dark Iron Deposit':key==='small'?'Small Thorium Vein':key==='rich'?'Rich Thorium Vein':key==='heavy'?'Heavy Thorium Vein':key==='oozeSmall'?'Ooze Covered Thorium Vein':key==='oozeRich'?'Ooze Covered Rich Thorium Vein':key==='oozeTrue'?'Ooze Covered Truesilver Deposit':null}));
 }
 function zone(name,continent,slug,herbs,ores,url){
   return {name,continent,url:url||'https://www.neverff.com/wow-forever/zones/'+slug,resources:[...zoneResources(herbs,ZONE_HERBS,'Herbalism'),...zoneResources(ores,ZONE_ORES,'Mining')]};
@@ -26,6 +26,8 @@ const ZONE_CATALOG=[
  zone('Eastern Plaguelands','Eastern Kingdoms','eastern-plaguelands',[['plague',120],['silversage',47],['dream',46],['arthas',36],['lotus',29],['sun',23],['sansam',21]],[['true',75],['rich',41],['small',26],['gold',11],['mithril',11]]),
  zone('Winterspring','Kalimdor','winterspring',[['ice',125],['silversage',68],['lotus',30]],[['true',104],['rich',53],['small',37],['mithril',21],['gold',19]]),
  zone('Silithus','Kalimdor','silithus',[['lotus',30],['silversage',24],['dream',20],['sansam',16],['sun',12]],[['oozeRich',67],['oozeTrue',67],['small',42],['true',34],['gold',21],['mithril',21]]),
+ zone('Searing Gorge','Eastern Kingdoms','searing-gorge',[['fire',69]],[['darkIron',54],['mithril',41],['true',39],['gold',34],['small',16],['iron',4],['silver',4]]),
+ zone('Burning Steppes','Eastern Kingdoms','burning-steppes',[['lotus',30],['silversage',29],['dream',23],['sansam',16],['sun',12]],[['darkIron',80],['true',76],['small',33],['mithril',29],['gold',26],['rich',24]]),
  zone('Mount Hyjal','Kalimdor','mount-hyjal',[['marefoil',53],['demonsage',45],['silversage',42],['dream',10]],[['rich',205],['heavy',165]],'https://www.almostgaming.com/forever/mount-hyjal-gathering-map/')
 ];
 // Market-only score: top three distinct accessible targets, weighted 60/25/15.

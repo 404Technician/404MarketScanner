@@ -135,6 +135,7 @@ function render(){
   $('limit').textContent=list.length>150?'Showing first 150 of '+list.length+' matching opportunities.':list.length+' matching opportunities.';
 }
 function renderZoneAdvisor(materials){
+  defaultsOnce('zones',{zoneHerbSkill:300,zoneMineSkill:300});
   const cards=$('zoneCards');cards.replaceChildren();
   const skill=id=>Math.min(300,Math.max(0,Number($(id).value)||0));
   const rows=market?rankZones(materials,{skills:{Herbalism:skill('zoneHerbSkill'),Mining:skill('zoneMineSkill')},continent:$('zoneContinent').value,query:$('zoneSearch').value.trim(),sort:$('zoneSort').value}):[];

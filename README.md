@@ -2,7 +2,7 @@
 
 WoW Forever Auction House Intelligence — a browser-based market scanner.
 
-## Features (v0.3.1-alpha)
+## Features (v0.4.0-alpha)
 
 - Scan the current market by region, realm type and faction.
 - Find potential item flips using the current market spread or a separately labeled historical recovery target (90% of the recent historical median with at least five valid days). Historical recovery earns a 20% score penalty because a price rebound is uncertain.
@@ -14,6 +14,19 @@ WoW Forever Auction House Intelligence — a browser-based market scanner.
 - Farming Advisor: filter a curated catalog of raw gathering and mob-drop materials by category, net price, estimated sales and market score. Enter your own units/hour to calculate potential net gold/hour; rates are saved locally per market and item. Export filtered targets as JSON for future 404GoldMeter integration.
 - Cache API responses for up to one hour in the browser.
 - Explore the disconnected demo with clearly labeled sample prices.
+
+- Gold Planner: budget-limited ranked shortlist for current flips and crafting, with optional historical recovery. Includes an aggregated, copyable shopping list and projected net profit.
+- Market Watch: watch items across the scanner, save a per-unit maximum buy price, and check target status on subsequent scans.
+
+## Gold Planner
+
+Choose the available gold, strategy, minimum ROI, profit, estimated sales and score. High market-risk candidates are excluded by default; enable them explicitly if desired. Recovery is speculative and must be selected as a strategy as well. Crafting honors the selected professions from the Crafting tab (all if none are selected). The plan uses the scanner's current AH cut.
+
+The greedy algorithm sorts by Smart Score and then ROI/profit, selects at most 20 distinct output items, one unit or one craft each, and skips candidates exceeding the remaining budget or aggregate listed reagent supply. Shared inputs are consolidated in the shopping list. It does not optimize the portfolio for absolute maximum gold, assume the lowest listing is available in bulk, or estimate sale time. Actual buyout prices, stack sizes, cooldowns, recipe access, relisting costs and availability must be checked in game. Projected net profit assumes all outputs sell at the estimated target.
+
+## Market Watch
+
+Click Watch next to any item in the scanner or planner, then use Market Watch to enter a maximum buy price (gold per unit). On each loaded scan, current lowest buyout and the historical median (at least five days) are compared to show target status. Watchlist and targets are stored per market in local storage, with demo isolated. No background checking, notifications or automated purchases.
 
 ## Run locally
 
@@ -49,11 +62,12 @@ The Farming Advisor exports all currently matching targets in a JSON object with
 
 ## Tests
 
-Run `node tests/intelligence.test.cjs` from the repository root. Tests use synthetic data and a minimal DOM simulation, covering score behavior, filtered raw-material lists, fee and hourly calculations, per-market local rates and tab filter persistence.
+Run `node tests/intelligence.test.cjs` from the repository root. Tests use synthetic data and a minimal DOM simulation, covering score behavior, filtered raw-material lists, fee and hourly calculations, per-market local rates and tab filter persistence, plus planner budget/stock limits, shared reagent aggregation, duplicate-output prevention and watchlist target status.
 
 ## Limitations
 
 Estimates are not guaranteed sales. Lowest prices can change quickly; the API does not provide executable trade quotes. Regional sales estimates are not exact realm-specific sales. Crafting estimates do not account for deposit/relisting costs, known recipes, cooldowns, vendor-only materials or market depth. AH fees can be adjusted. Confirm prices, stack sizes and recipe access in-game.
 
 This tool is read-only and does not automate purchases, sales or interactions with the game. It is an independent fan project.
+
 

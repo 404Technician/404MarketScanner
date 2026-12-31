@@ -38,7 +38,7 @@ function computeFlips(items,cut,strategy='both'){
     return recoveryTarget>spreadTarget?[spread,recovery]:[spread];
   });
 }
-function computeCraft(items,cut){const byId=new Map(items.filter(i=>!i.bkey&&positive(i.minp)).map(i=>[Number(i.id),i]));return recipes.flatMap(r=>{const output=byId.get(Number(r.product));if(!output||!positive(r.qty)||!Array.isArray(r.reagents)||!r.reagents.length)return [];let cost=0,details=[];for(const [id,q] of r.reagents){const i=byId.get(Number(id));if(!i||!positive(q)||!positive(i.mkt)||!Number.isFinite(i.qty)||i.qty<q)return [];cost+=i.mkt*q;details.push(q+' × '+i.name)}if(!positive(cost))return [];const target=output.minp*r.qty,profit=target*(1-cut)-cost;return [{id:output.id,name:r.name,cost,target,profit,roi:profit/cost*100,sales:output.sold_per_day,qty:output.qty,profession:r.profession,outputQty:r.qty,current:output.mkt||output.minp,kind:'craft',note:details.join(' · ')+' · Output: '+r.qty}]})}
+function computeCraft(items,cut){const byId=new Map(items.filter(i=>!i.bkey&&positive(i.minp)).map(i=>[Number(i.id),i]));return recipes.flatMap(r=>{const output=byId.get(Number(r.product));if(!output||!positive(r.qty)||!Array.isArray(r.reagents)||!r.reagents.length)return [];let cost=0,details=[],inputs=[];for(const [id,q] of r.reagents){const i=byId.get(Number(id));if(!i||!positive(q)||!positive(i.mkt)||!Number.isFinite(i.qty)||i.qty<q)return [];cost+=i.mkt*q;details.push(q+' × '+i.name);inputs.push({id:i.id,name:i.name,qty:q,price:i.mkt,available:i.qty})}if(!positive(cost))return [];const target=output.minp*r.qty,profit=target*(1-cut)-cost;return [{id:output.id,name:r.name,cost,target,profit,roi:profit/cost*100,sales:output.sold_per_day,qty:output.qty,profession:r.profession,outputQty:r.qty,current:output.mkt||output.minp,kind:'craft',inputs,note:details.join(' · ')+' · Output: '+r.qty}]})}
 function el(tag,content){const e=document.createElement(tag);e.textContent=content;return e}
 // Keep gathering selections independent of the crafting professions.
 const GATHERING_FILTERS={gatherHerbalism:'Herbalism',gatherMining:'Mining',gatherSkinning:'Skinning',gatherFishing:'Fishing',gatherCloth:'Cloth / mobs',gatherElementals:'Elementals / mobs'};
@@ -68,10 +68,10 @@ function getRate(id){const n=farmRates[rateKey(id)];return positive(n)?n:null}
 function setRate(id,value){const n=Number(value),key=rateKey(id);if(positive(n)&&n<=100000)farmRates[key]=n;else delete farmRates[key];try{localStorage.setItem('404MarketScanner.farmRates.v1',JSON.stringify(farmRates))}catch{}}
 function switchMode(next){
   if(mode===next)return;
-  for(const id of ['profit','roi','sales','minScore','sort'])modeFilters[mode][id]=$(id).value;
+  if(modeFilters[mode])for(const id of ['profit','roi','sales','minScore','sort'])modeFilters[mode][id]=$(id).value;
   mode=next;
-  $('sort').replaceChildren(...sortOptions[mode].map(([value,label])=>new Option(label,value)));
-  for(const id of ['profit','roi','sales','minScore','sort'])$(id).value=modeFilters[mode][id];render()
+  if(modeFilters[mode]){ $('sort').replaceChildren(...sortOptions[mode].map(([value,label])=>new Option(label,value)));
+  for(const id of ['profit','roi','sales','minScore','sort'])$(id).value=modeFilters[mode][id];}render()
 }
 function visible(id,show){const node=$(id);node.hidden=!show;node.style.display=show?'':'none'}
 function itemLink(i){const link=el('a',i.name);link.href='https://umbralmarket.com/forever/item/'+encodeURIComponent(i.id);link.target='_blank';link.rel='noopener';return link}
@@ -87,7 +87,10 @@ function scoreCell(i){
 }
 function render(){
   const isCraft=mode==='craft',isFarm=mode==='farm';
-  for(const id of ['flip','craft','farm']){$(id).classList.toggle('active',mode===id);$(id).setAttribute('aria-pressed',String(mode===id))}
+  for(const id of ['flip','craft','farm','plan','watch']){$(id).classList.toggle('active',mode===id);$(id).setAttribute('aria-pressed',String(mode===id))}
+  const standard=!!modeFilters[mode];for(const id of ['standardFilters','standardMetrics','standardResults'])visible(id,standard);
+  visible('plannerPanel',mode==='plan');visible('watchPanel',mode==='watch');
+  if(mode==='plan'){renderPlanner();return}if(mode==='watch'){renderWatch();return}
   visible('flipStrategyLabel',mode==='flip');visible('relaxFilters',mode==='flip');visible('professionLabel',isCraft);
   for(const id of ['budgetLabel','profitLabel','roiLabel'])visible(id,!isFarm);
   for(const id of ['farmCategoryLabel','farmValueLabel','farmTools'])visible(id,isFarm);
@@ -113,7 +116,7 @@ function render(){
   const sort=$('sort').value;list.sort((a,b)=>(b[sort]??-1)-(a[sort]??-1)||b.score-a.score||String(a.name).localeCompare(String(b.name)));$('count').textContent=list.length.toLocaleString();$('best').textContent=list.length?money(list.reduce((max,i)=>Math.max(max,isFarm?i.target:i.profit),0)):'—';
   if(isFarm){farmExport=list;$('exportFarm').disabled=!list.length}
   for(const i of list.slice(0,150)){
-    const row=document.createElement('tr'),cell=document.createElement('td');cell.append(itemLink(i),el('small',(i.profession?i.profession+' · ':'')+i.note));row.append(cell);
+    const row=document.createElement('tr'),cell=document.createElement('td');cell.append(itemLink(i),watchButton(i),el('small',(i.profession?i.profession+' · ':'')+i.note));row.append(cell);
     const sales=Number.isFinite(i.sales)?i.sales.toFixed(1):'Unknown';
     if(isFarm){
       for(const v of [i.category,money(i.target),sales,i.qty??'—'])row.append(el('td',v));row.children[2].className='positive';
@@ -144,6 +147,54 @@ function populateProf(){
 async function loadMarkets(){if(busy)return;lock(true);reset();$('realm').replaceChildren(new Option('Loading…',''));status('Fetching realm types…');try{const data=await api('/houses?region='+$('region').value);if(!Array.isArray(data.sets))throw Error('Unexpected houses response');$('realm').replaceChildren(new Option('Choose realm',''));for(const s of data.sets.filter(s=>!s.empty))$('realm').add(new Option(s.label,s.set));status('Choose the realm type and faction, then scan.')}catch(e){$('realm').replaceChildren(new Option('Unavailable',''));status('Could not load markets: '+e.message+'. Check your connection or try the demo.',true)}finally{lock(false)}}
 async function scan(){if(busy||!$('realm').value)return;lock(true);reset();status('Loading market prices…');try{const region=$('region').value,set=$('realm').value,faction=$('faction').value;const data=await api('/items?'+new URLSearchParams({region,set,faction}));market={items:rowsOf(data),ts:data.ts};status('Loading historical prices and recipes…');const results=await Promise.allSettled([api('/history?'+new URLSearchParams({region,house:data.house})),api('/recipes')]);historyError=results[0].status!=='fulfilled'||!Array.isArray(results[0].value?.fields)||!results[0].value?.items;history=historyError?null:results[0].value;recipeError=results[1].status!=='fulfilled'||!Array.isArray(results[1].value?.recipes);recipes=recipeError?[]:results[1].value.recipes;populateProf();render();const notes=[];if(historyError)notes.push('history unavailable');if(recipeError)notes.push('recipes unavailable');if(Date.now()-market.ts*1000>2*HOUR)notes.push('snapshot older than 2 hours');status('Loaded '+market.items.length.toLocaleString()+' item rows'+(notes.length?' · '+notes.join(' · '):'')+'. Responses cached locally for up to one hour.',notes.length>0)}catch(e){reset();status('Scan failed: '+e.message+'. Check your connection or try the demo.',true)}finally{lock(false)}}
 function loadDemo(){if(busy)return;demo=true;historyError=false;recipeError=false;const item=(id,name,minp,mkt,sold_per_day,qty)=>({id,name,minp,mkt,sold_per_day,qty,bkey:''});market={ts:Math.floor(Date.now()/1000),items:[item(4306,'Silk Cloth',700,1200,250,800),item(4338,'Mageweave Cloth',1000,1500,100,500),item(4339,'Bolt of Mageweave',10000,10500,22,55),item(12365,'Dense Stone',800,1600,80,400),item(12359,'Thorium Bar',8000,8900,75,140),item(13463,'Dreamfoil',2800,3200,85,180),item(10620,'Thorium Ore',2900,3100,120,240),item(8170,'Rugged Leather',2050,2300,100,150)]};history={fields:['minp','mkt'],items:{13463:[[2800,3200],[2800,3100],[2800,3150],[2800,3200],[2800,3000],[2800,3150],[2800,3200]],10620:[[2900,3100],[2900,3200],[2900,3150],[2900,3100],[2900,3000],[2900,3150],[2900,3100]],4306:[[700,1200],[800,1300],[700,1100]],12365:[[800,1500],[800,1700],[800,1600]],12359:[[8000,14000],[8000,15000],[8000,14000],[8000,13500],[8000,14500],[8000,13000]]}};recipes=[{name:'Bolt of Mageweave',profession:'tailoring',product:4339,qty:1,reagents:[[4338,4]]}];populateProf();render();status('DEMO ONLY — invented prices to demonstrate the scanner, not live Auction House data.')}
-$('markets').onclick=loadMarkets;$('scan').onclick=scan;$('demo').onclick=loadDemo;$('region').onchange=()=>{reset();$('realm').replaceChildren(new Option('Load markets first',''));$('scan').disabled=true;status('Load markets for the selected region.')};$('realm').onchange=()=>{reset();$('scan').disabled=!$('realm').value;status('Scan the selected realm.')};$('faction').onchange=()=>{reset();$('fee').value=$('faction').value==='neutral'?15:5;status('Scan the selected faction. Check the assumed AH fee.')};$('flip').onclick=()=>switchMode('flip');$('craft').onclick=()=>switchMode('craft');$('farm').onclick=()=>switchMode('farm');$('exportFarm').onclick=exportFarm;$('relaxFilters').onclick=()=>{if(mode!=='flip')return;for(const id of ['profit','roi','sales','minScore'])$(id).value='0';$('flipStrategy').value='both';render()};for(const id of ['search','budget','profit','roi','sales','fee','sort','flipStrategy','minScore','farmValue'])$(id).addEventListener('input',render);$('allProfessions').onclick=()=>setProfessions([]);$('myProfessions').onclick=()=>setProfessions(MY_PROFESSIONS);populateProf();for(const [id,category] of Object.entries(GATHERING_FILTERS))$(id).onclick=()=>toggleGathering(category);$('allGathering').onclick=()=>setGathering([]);$('myGathering').onclick=()=>setGathering(myGathering);updateGatheringButtons();$('sort').replaceChildren(...sortOptions.flip.map(([value,label])=>new Option(label,value)));render();
+let watchlists={},activePlan=null;
+try{const saved=JSON.parse(localStorage.getItem('404MarketScanner.watch.v1')||'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved))watchlists=saved}catch{}
+function currentWatch(){return watchlists[scope()]||{}}
+function persistWatch(entries){watchlists[scope()]=entries;try{localStorage.setItem('404MarketScanner.watch.v1',JSON.stringify(watchlists))}catch{}}
+function toggleWatch(i){
+  if(!market)return;const entries={...currentWatch()},id=String(Number(i.id));
+  if(!Number.isFinite(Number(i.id)))return;
+  if(Object.hasOwn(entries,id))delete entries[id];else{const raw=market.items.find(r=>!r.bkey&&Number(r.id)===Number(i.id));entries[id]={id:Number(i.id),name:raw?.name||i.name,target:null}}
+  persistWatch(entries);render()
+}
+function watchButton(i){const saved=Object.hasOwn(currentWatch(),String(Number(i.id))),b=el('button',saved?'Watching':'Watch');b.type='button';b.className='watch-button';b.setAttribute('aria-pressed',String(saved));b.setAttribute('aria-label',(saved?'Unwatch ':'Watch ')+i.name);b.onclick=()=>toggleWatch(i);return b}
+function renderWatch(){
+  const body=$('watchRows');body.replaceChildren();const entries=market?Object.values(currentWatch()):[];const items=new Map((market?.items||[]).filter(i=>!i.bkey).map(i=>[Number(i.id),i]));
+  $('watchInfo').textContent=market?(demo?'DEMO DATA · ':'')+entries.length+' watched items · Snapshot '+new Date(market.ts*1000).toLocaleString():'No market loaded.';
+  $('watchEmpty').hidden=entries.length>0;
+  for(const v of entries){
+    const raw=items.get(Number(v.id)),hist=historicPrices(v.id),mid=hist.length>=5?median(hist):null,price=positive(raw?.minp)?raw.minp:null;
+    const row=el('tr',''),name=el('td','');name.append(itemLink({id:v.id,name:raw?.name||v.name}));row.append(name,el('td',money(price)),el('td',money(mid)));
+    const td=el('td',''),input=document.createElement('input');input.type='number';input.min='0';input.step='.01';input.placeholder='Set target';input.value=positive(v.target)?v.target/10000:'';input.setAttribute('aria-label','Maximum buy price for '+v.name);
+    input.onchange=()=>{const n=Number(input.value),updated={...currentWatch()};updated[v.id]={...v,target:positive(n)?n*10000:null};persistWatch(updated);renderWatch()};td.append(input);row.append(td);
+    const msg=price===null?'Not listed':!positive(v.target)?'No target set':price<=v.target?'Target reached':'Above target';
+    const state=el('td',msg);if(msg==='Target reached')state.className='positive';row.append(state);
+    const remove=el('td',''),b=el('button','Remove');b.type='button';b.onclick=()=>toggleWatch(v);b.setAttribute('aria-label','Remove '+v.name);remove.append(b);row.append(remove);body.append(row)
+  }
+}
+function numberInput(id){const n=Number($(id).value);return Number.isFinite(n)?Math.max(0,n):0}
+function renderPlanner(){
+  const body=$('planRows'),shop=$('planShopping');body.replaceChildren();shop.replaceChildren();activePlan=null;$('copyPlan').disabled=true;
+  $('planCost').textContent=$('planGain').textContent=$('planRemaining').textContent='—';$('planEmpty').hidden=false;
+  const cut=Math.min(100,numberInput('fee'))/100;
+  const craftSetting=selectedProfessions.size?[...selectedProfessions].map(professionName).join(', '):'all professions';
+  $('planCraftInfo').textContent='Crafting selection: '+craftSetting+' (change in Crafting tab). AH cut: '+(cut*100).toFixed(1)+'% (change in scanner).';
+  if(!market){$('planInfo').textContent='No market loaded.';$('planEmpty').textContent='Run a scan first.';return}
+  const budget=numberInput('planBudget')*10000,settings={strategy:$('planStrategy').value,minProfit:numberInput('planProfit')*10000,minRoi:numberInput('planRoi'),minSales:numberInput('planSales'),minScore:Math.min(100,numberInput('planScore')),allowHigh:$('planHigh').checked===true};
+  const candidates=plannerCandidates(market.items,cut,settings);activePlan=makeGoldPlan(candidates,budget);
+  $('planCost').textContent=money(activePlan.cost);$('planGain').textContent=money(activePlan.profit);$('planRemaining').textContent=money(activePlan.remaining);
+  $('planInfo').textContent=(demo?'DEMO DATA · ':'')+candidates.length+' qualifying candidates · '+activePlan.rows.length+' selected (max 20) · Snapshot '+new Date(market.ts*1000).toLocaleString()+' · Estimated, not guaranteed profit.'+(recipeError?' · Recipes unavailable.':'');
+  $('planEmpty').hidden=activePlan.rows.length>0;$('planEmpty').textContent='No candidates fit the budget and filters. Try a higher budget or adjust filters.';
+  for(const i of activePlan.rows){const row=el('tr',''),first=el('td','');first.append(itemLink(i),watchButton(i),el('small',i.kind==='craft'?i.note:'One unit'));row.append(first);for(const v of [i.kind==='craft'?'Crafting':i.kind==='recovery'?'Historical recovery':'Current spread',money(i.cost),money(i.profit),i.roi.toFixed(1)+'%'])row.append(el('td',v));row.children[3].className='positive';row.append(scoreCell(i));body.append(row)}
+  for(const i of activePlan.shopping){const row=el('tr',''),name=el('td','');name.append(itemLink(i));row.append(name,el('td',i.qty),el('td',money(i.cost)));shop.append(row)}
+  $('copyPlan').disabled=!activePlan.shopping.length
+}
+async function copyShoppingList(){
+  if(!activePlan?.shopping.length)return;
+  const text=(demo?'DEMO DATA — ':'')+'404MarketScanner shopping list\n'+activePlan.shopping.map(i=>i.qty+' × '+i.name+' — '+money(i.cost)).join('\n')+'\nEstimated total: '+money(activePlan.cost);
+  try{await navigator.clipboard.writeText(text);$('planInfo').textContent+=' · List copied.'}catch{$('planInfo').textContent+=' · Clipboard unavailable; select the list manually.'}
+}
+$('markets').onclick=loadMarkets;$('scan').onclick=scan;$('demo').onclick=loadDemo;$('region').onchange=()=>{reset();$('realm').replaceChildren(new Option('Load markets first',''));$('scan').disabled=true;status('Load markets for the selected region.')};$('realm').onchange=()=>{reset();$('scan').disabled=!$('realm').value;status('Scan the selected realm.')};$('faction').onchange=()=>{reset();$('fee').value=$('faction').value==='neutral'?15:5;status('Scan the selected faction. Check the assumed AH fee.')};$('flip').onclick=()=>switchMode('flip');$('craft').onclick=()=>switchMode('craft');$('farm').onclick=()=>switchMode('farm');$('plan').onclick=()=>switchMode('plan');$('watch').onclick=()=>switchMode('watch');for(const id of ['planBudget','planStrategy','planRoi','planProfit','planSales','planScore','planHigh'])$(id).addEventListener('input',renderPlanner);$('copyPlan').onclick=copyShoppingList;$('exportFarm').onclick=exportFarm;$('relaxFilters').onclick=()=>{if(mode!=='flip')return;for(const id of ['profit','roi','sales','minScore'])$(id).value='0';$('flipStrategy').value='both';render()};for(const id of ['search','budget','profit','roi','sales','fee','sort','flipStrategy','minScore','farmValue'])$(id).addEventListener('input',render);$('allProfessions').onclick=()=>setProfessions([]);$('myProfessions').onclick=()=>setProfessions(MY_PROFESSIONS);populateProf();for(const [id,category] of Object.entries(GATHERING_FILTERS))$(id).onclick=()=>toggleGathering(category);$('allGathering').onclick=()=>setGathering([]);$('myGathering').onclick=()=>setGathering(myGathering);updateGatheringButtons();$('sort').replaceChildren(...sortOptions.flip.map(([value,label])=>new Option(label,value)));render();
+
 
 

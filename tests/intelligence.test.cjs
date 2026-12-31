@@ -10,7 +10,7 @@ class Element {
 const elements=Object.fromEntries([...html.matchAll(/<(\w+)[^>]*\bid="([^"]+)"[^>]*>/g)].map(([all,tag,id])=>[id,new Element(tag,all.match(/\bvalue="([^"]+)"/)?.[1]||'')]));
 Object.assign(elements.region,{value:'eu'});elements.realm.value='pve';elements.faction.value='horde';elements.flipStrategy.value='both';
 const storage=new Map(), ctx=vm.createContext({console,document:{getElementById:id=>elements[id],createElement:tag=>new Element(tag)},Option:function(text,value){return new Element('option',value)},localStorage:{getItem:key=>storage.get(key),setItem:(key,v)=>storage.set(key,v)},URL,Blob,setTimeout});
-vm.runInContext(fs.readFileSync('assets/intelligence.js','utf8')+'\n'+fs.readFileSync('assets/app.js','utf8'),ctx);
+vm.runInContext(fs.readFileSync('assets/intelligence.js','utf8')+'\n'+fs.readFileSync('assets/planner.js','utf8')+'\n'+fs.readFileSync('assets/app.js','utf8'),ctx);
 const run=x=>vm.runInContext(x,ctx);
 assert.equal(elements.count.textContent,'—');
 run('loadDemo()');assert.ok(Number(elements.count.textContent)>0);
@@ -43,3 +43,21 @@ run("switchMode('craft')");assert.equal(elements.professionLabel.hidden,false);a
 run("switchMode('flip')");assert.equal(Number(elements.profit.value),.05);assert.equal(Number(elements.minScore.value),0);
 run("switchMode('farm')");assert.equal(elements.minScore.value,'100');assert.equal(run('selectedGathering.has("Herbalism")'),true);assert.equal(run('selectedProfessions.size'),0);
 console.log('PASS: Score components, recovery penalty, farm catalog, fee, hourly estimates, market-specific rate persistence, category and score filters, independent tab filters.');
+
+
+// Planner preserves a budget, avoids duplicating outputs and aggregates shared inputs.
+const planned=run(`makeGoldPlan([
+{id:1,cost:300,profit:200,roi:67,score:90,inputs:[{id:10,name:'Ore',qty:3,price:100,available:4}]},
+{id:2,cost:200,profit:100,roi:50,score:80,inputs:[{id:10,name:'Ore',qty:2,price:100,available:4}]},
+{id:3,cost:100,profit:50,roi:50,score:70,inputs:[{id:10,name:'Ore',qty:1,price:100,available:4}]},
+{id:3,cost:100,profit:30,roi:30,score:60,inputs:[{id:11,name:'Cloth',qty:1,price:100,available:2}]}
+],450)`);
+assert.equal(planned.rows.length,2);assert.equal(planned.cost,400);assert.equal(planned.remaining,50);assert.equal(planned.profit,250);assert.equal(planned.shopping[0].qty,4);
+elements.planStrategy.value='mixed';elements.planHigh.checked=true;run("switchMode('plan')");assert.equal(elements.standardFilters.hidden,true);assert.equal(elements.plannerPanel.hidden,false);assert.ok(run('activePlan.rows.length')>0);assert.ok(run('activePlan.cost')<=250000);assert.equal(run('activePlan.shopping.reduce((n,r)=>n+r.cost,0)'),run('activePlan.cost'));
+elements.planBudget.value='0';run('renderPlanner()');assert.equal(run('activePlan.rows.length'),0);
+run("toggleWatch({id:13463,name:'Dreamfoil'});switchMode('watch')");assert.equal(elements.watchPanel.hidden,false);assert.equal(elements.watchRows.children.length,1);
+run("persistWatch({13463:{id:13463,name:'Dreamfoil',target:3000}});renderWatch()");assert.equal(elements.watchRows.children[0].children[4].textContent,'Target reached');
+run("persistWatch({13463:{id:13463,name:'Dreamfoil',target:2000}});renderWatch()");assert.equal(elements.watchRows.children[0].children[4].textContent,'Above target');
+run("demo=false");assert.equal(run('Object.keys(currentWatch()).length'),0);run("demo=true;toggleWatch({id:13463});renderWatch()");assert.equal(elements.watchRows.children.length,0);
+run("switchMode('farm')");assert.equal(elements.standardFilters.hidden,false);assert.equal(elements.watchPanel.hidden,true);assert.equal(elements.minScore.value,'100');
+console.log('PASS: Planner budget, stock limits, shared input aggregation, duplicate outputs, Watch target status, local storage scope, tab switching.');

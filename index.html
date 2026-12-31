@@ -1,17 +1,17 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>404MarketScanner</title>
-<link rel="stylesheet" href="assets/styles.css?v=0.3.1"></head>
+<link rel="stylesheet" href="assets/styles.css?v=0.4.0"></head>
 <body><main>
-<header><div><h1><span>404</span>MarketScanner</h1><p>WoW Forever · Auction House opportunity finder</p></div><div class="chip">v0.3.1 · Alpha</div></header>
+<header><div><h1><span>404</span>MarketScanner</h1><p>WoW Forever · Auction House opportunity finder</p></div><div class="chip">v0.4.0 · Alpha</div></header>
 <section class="panel"><div class="controls">
 <label>Region<select id="region"><option value="eu">Europe</option><option value="us">Americas</option></select></label>
 <label>Realm type<select id="realm"><option value="">Load markets first</option></select></label>
 <label>Faction<select id="faction"><option value="horde">Horde</option><option value="alliance">Alliance</option><option value="neutral">Blackwater</option></select></label>
 <button id="markets">Load markets</button><button id="scan" class="primary" disabled>Scan market</button><button id="demo">Try demo</button></div>
 <div class="status" id="status" role="status">Load markets, choose your realm and scan. No login required.</div></section>
-<div class="tabs"><button class="active" id="flip">Flipping</button><button id="craft">Crafting</button><button id="farm">Farming Advisor</button></div>
-<section class="panel"><div class="controls">
+<div class="tabs"><button class="active" id="flip">Flipping</button><button id="craft">Crafting</button><button id="farm">Farming Advisor</button><button id="plan">Gold Planner</button><button id="watch">Market Watch</button></div>
+<section class="panel" id="standardFilters"><div class="controls">
 <label>Search<input id="search" placeholder="Item or recipe"></label>
 <label id="budgetLabel">Max. cost (g, 0 = any)<input id="budget" type="number" min="0" step="1" value="0"></label>
 <label id="profitLabel">Minimum profit (g)<input id="profit" type="number" min="0" step=".01" value=".05"></label>
@@ -30,9 +30,26 @@
 <div class="profession-chips"><button class="profession-chip" id="gatherHerbalism" type="button" aria-pressed="false">Herbalism</button><button class="profession-chip" id="gatherMining" type="button" aria-pressed="false">Mining</button><button class="profession-chip" id="gatherSkinning" type="button" aria-pressed="false">Skinning</button><button class="profession-chip" id="gatherFishing" type="button" aria-pressed="false">Fishing</button></div>
 <div class="profession-chips"><span class="farm-other-label">Other farming</span><button class="profession-chip" id="gatherCloth" type="button" aria-pressed="false">Cloth / mobs</button><button class="profession-chip" id="gatherElementals" type="button" aria-pressed="false">Elementals / mobs</button></div>
 </fieldset><div id="farmTools" hidden><button id="exportFarm" type="button" disabled>Export farm targets (JSON)</button> <span class="foot">Saved rates are local to this browser and market.</span></div><p id="method"></p><p id="filterInfo" class="foot"></p><details class="score-explainer"><summary>How Opportunity Score works</summary><p>Smart Score 0–100: net profit (20%), ROI (15%), demand (25%), competition (15%), price stability (20%) and affordability (5%). Farming uses net value (30%), demand (30%), competition (15%) and stability (25%). Missing data reduces confidence and score; historical recovery receives a further 20% penalty. Click a score to see its breakdown, confidence and risk. Scores are ranking heuristics, not probabilities of sale.</p></details></section>
-<div class="metrics"><div class="metric"><span>Opportunities</span><b id="count">—</b></div><div class="metric"><span id="bestLabel">Best estimated profit</span><b class="positive" id="best">—</b></div><div class="metric"><span>Market snapshot</span><b id="fresh" style="font-size:17px">Not loaded</b></div></div>
-<section class="panel"><div class="tablewrap"><table><thead id="head"></thead><tbody id="results"></tbody></table><div class="empty" id="empty">Run a scan to find opportunities.</div></div><p id="limit" class="foot"></p></section>
+<div class="metrics" id="standardMetrics"><div class="metric"><span>Opportunities</span><b id="count">—</b></div><div class="metric"><span id="bestLabel">Best estimated profit</span><b class="positive" id="best">—</b></div><div class="metric"><span>Market snapshot</span><b id="fresh" style="font-size:17px">Not loaded</b></div></div>
+<section class="panel" id="standardResults"><div class="tablewrap"><table><thead id="head"></thead><tbody id="results"></tbody></table><div class="empty" id="empty">Run a scan to find opportunities.</div></div><p id="limit" class="foot"></p></section>
+<section id="plannerPanel" hidden>
+<div class="panel"><h2>Gold Planner</h2><p>Build an estimated shopping list within your gold budget. One unit or craft per distinct output keeps price-depth assumptions limited.</p>
+<div class="controls">
+<label>Available gold<input id="planBudget" type="number" min="0" step="1" value="25"></label>
+<label>Strategy<select id="planStrategy"><option value="mixed">Current flips + crafting</option><option value="flip">Current flips only</option><option value="craft">Crafting only</option><option value="recovery">Flips incl. historical recovery</option></select></label>
+<label>Min. ROI (%)<input id="planRoi" type="number" min="0" value="10"></label>
+<label>Min. profit (g)<input id="planProfit" type="number" min="0" step=".05" value=".05"></label>
+<label>Min. est. sales/day<input id="planSales" type="number" min="0" value="1"></label>
+<label>Min. score<input id="planScore" type="number" min="0" max="100" value="0"></label>
+<label class="inline-check"><input id="planHigh" type="checkbox"> Include high-risk opportunities</label>
+</div><p id="planInfo" class="foot" role="status"></p><p id="planCraftInfo" class="foot"></p></div>
+<div class="metrics"><div class="metric"><span>Estimated cost</span><b id="planCost">—</b></div><div class="metric"><span>Projected net profit</span><b id="planGain" class="positive">—</b></div><div class="metric"><span>Remaining budget</span><b id="planRemaining">—</b></div></div>
+<div class="panel"><h2>Opportunity shortlist</h2><div class="tablewrap"><table><thead><tr><th>Item / recipe</th><th>Strategy</th><th>Cost</th><th>Net profit</th><th>ROI</th><th>Score</th></tr></thead><tbody id="planRows"></tbody></table></div><p id="planEmpty" class="empty">Run a scan first.</p></div>
+<div class="panel"><div class="section-title"><h2>Shopping list</h2><button id="copyPlan" type="button" disabled>Copy list</button></div><div class="tablewrap"><table><thead><tr><th>Item</th><th>Units to buy</th><th>Estimated cost</th></tr></thead><tbody id="planShopping"></tbody></table></div><p class="foot">Shared crafting inputs are combined. Lowest buyouts may require buying a larger stack. Check all quantities, recipes, cooldowns and prices in game before trading.</p></div></section>
+<section id="watchPanel" hidden><div class="panel"><h2>Market Watch</h2><p>Use the Watch button beside an item in the scanner. Set your own maximum buy price in gold; on the next scan we flag whether the current low price meets it.</p><p id="watchInfo" class="foot" role="status"></p></div>
+<div class="panel"><div class="tablewrap"><table><thead><tr><th>Item</th><th>Lowest buyout / unit</th><th>Historical median</th><th>Buy target (g)</th><th>Status</th><th>Remove</th></tr></thead><tbody id="watchRows"></tbody></table></div><div class="empty" id="watchEmpty">Scan a market and watch items to get started.</div><p class="foot">Watchlists are stored in this browser per market. Targets are checked only after you load a scan; this is not a background notification service.</p></div></section>
 <p class="foot"><a href="https://umbralmarket.com/forever" target="_blank" rel="noopener">Data by Umbral Market</a> · Estimates, not guaranteed sales. AH cut is editable; deposits, relisting costs, cooldowns, recipe access and price impact are excluded. Verify prices and stack sizes in game before buying.</p>
 </main>
-<script src="assets/intelligence.js?v=0.3.1" defer></script><script src="assets/app.js?v=0.3.1" defer></script></body></html>
+<script src="assets/intelligence.js?v=0.4.0" defer></script><script src="assets/planner.js?v=0.4.0" defer></script><script src="assets/app.js?v=0.4.0" defer></script></body></html>
+
 

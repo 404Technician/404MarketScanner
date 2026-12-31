@@ -2,10 +2,11 @@
 
 WoW Forever Auction House Intelligence — a browser-based market scanner.
 
-## Features (v0.2.0-alpha)
+## Features (v0.2.1-alpha)
 
 - Scan the current market by region, realm type and faction.
-- Find potential item flips using current and historical market data.
+- Find potential item flips using the current market spread or a separately labeled historical recovery target (90% of the recent historical median with at least five valid days). Historical recovery earns a 20% score penalty because a price rebound is uncertain.
+- Flipping and crafting have separate minimum profit/ROI/sales filters; the Show more flips button clears restrictive thresholds. The unfiltered positive-item count distinguishes no opportunities from restrictive filters.
 - Estimate crafting costs and profits using available recipes and market prices.
 - Filter by maximum cost, minimum net profit, ROI, estimated daily sales and profession.
 - Select multiple crafting professions at once, with a saved selection and a My professions shortcut (Tailoring, Enchanting, Engineering, Mining, Herbalism).

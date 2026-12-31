@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>404MarketScanner</title>
-<link rel="stylesheet" href="assets/styles.css?v=0.5.0"></head>
+<link rel="stylesheet" href="assets/styles.css?v=0.6.0"></head>
 <body><main>
-<header><div><h1><span>404</span>MarketScanner</h1><p>WoW Forever · Auction House opportunity finder</p></div><div class="chip">v0.5.0 · Alpha</div></header>
+<header><div><h1><span>404</span>MarketScanner</h1><p>WoW Forever · Auction House opportunity finder</p></div><div class="chip">v0.6.0 · Alpha</div></header>
 <section class="panel"><div class="controls">
 <label>Region<select id="region"><option value="eu">Europe</option><option value="us">Americas</option></select></label>
 <label>Realm type<select id="realm"><option value="">Load markets first</option></select></label>
@@ -11,6 +11,7 @@
 <button id="markets">Load markets</button><button id="scan" class="primary" disabled>Scan market</button><button id="demo">Try demo</button></div>
 <div class="status" id="status" role="status">Load markets, choose your realm and scan. No login required.</div></section>
 <div class="tabs"><button class="active" id="flip">Flipping</button><button id="craft">Crafting</button><button id="farm">Farming Advisor</button><button id="plan">Gold Planner</button><button id="watch">Market Watch</button><button id="disenchant">Disenchanting</button><button id="vendor">Vendor Arbitrage</button><button id="trends">Market Trends</button></div>
+<div class="farm-nav" id="farmNav" hidden><button id="farmMaterials" type="button" aria-pressed="true">Materials</button><button id="farmZones" type="button" aria-pressed="false">Zone Advisor</button></div>
 <section class="panel" id="standardFilters"><div class="controls">
 <label>Search<input id="search" placeholder="Item or recipe"></label>
 <label id="budgetLabel">Max. cost (g, 0 = any)<input id="budget" type="number" min="0" step="1" value="0"></label>
@@ -23,7 +24,7 @@
 
 <label id="farmValueLabel" hidden>Min. net unit value (g)<input id="farmValue" type="number" min="0" step=".01" value="0"></label>
 <label>Min. score<input id="minScore" type="number" min="0" max="100" step="1" value="0"></label>
-<label>Sort by<select id="sort"><option value="score">Opportunity Score</option><option value="profit">Net profit</option><option value="roi">ROI</option><option value="sales">Est. sales/day</option></select></label>
+<label id="standardSortLabel">Sort by<select id="sort"><option value="score">Opportunity Score</option><option value="profit">Net profit</option><option value="roi">ROI</option><option value="sales">Est. sales/day</option></select></label>
 <button id="relaxFilters" type="button" class="quiet">Show more flips</button>
 </div><fieldset id="professionLabel" hidden><legend>Professions</legend><div class="profession-tools"><button id="allProfessions" type="button">All professions</button><button id="myProfessions" type="button" title="Tailoring, Enchanting, Engineering, Mining and Herbalism">My professions</button><span id="professionStatus" aria-live="polite"></span></div><div id="professionChips" class="profession-chips"></div></fieldset><fieldset id="farmCategoryLabel" hidden><legend>Gathering professions</legend>
 <div class="profession-tools"><button id="allGathering" type="button" aria-pressed="true">All farming</button><button id="myGathering" type="button" aria-pressed="false" title="Herbalism and Mining">My gathering professions</button><span id="gatheringStatus" aria-live="polite"></span></div>
@@ -32,6 +33,11 @@
 </fieldset><div id="farmTools" hidden><button id="exportFarm" type="button" disabled>Export farm targets (JSON)</button> <span class="foot">Saved rates are local to this browser and market.</span></div><p id="method"></p><p id="filterInfo" class="foot"></p><details class="score-explainer"><summary>How Opportunity Score works</summary><p>Smart Score 0–100: net profit (20%), ROI (15%), demand (25%), competition (15%), price stability (20%) and affordability (5%). Farming uses net value (30%), demand (30%), competition (15%) and stability (25%). Missing data reduces confidence and score; historical recovery receives a further 20% penalty. Click a score to see its breakdown, confidence and risk. Scores are ranking heuristics, not probabilities of sale.</p></details></section>
 <div class="metrics" id="standardMetrics"><div class="metric"><span>Opportunities</span><b id="count">—</b></div><div class="metric"><span id="bestLabel">Best estimated profit</span><b class="positive" id="best">—</b></div><div class="metric"><span>Market snapshot</span><b id="fresh" style="font-size:17px">Not loaded</b></div></div>
 <section class="panel" id="standardResults"><div class="tablewrap"><table><thead id="head"></thead><tbody id="results"></tbody></table><div class="empty" id="empty">Run a scan to find opportunities.</div></div><p id="limit" class="foot"></p></section>
+<section id="zonePanel" hidden>
+<div class="panel"><h2>Zone Advisor</h2><p>Find zones with the strongest market opportunities for your gathering skills. Herbalism and Mining only; other gathering categories remain available in Materials.</p>
+<div class="controls"><label>Herbalism skill<input id="zoneHerbSkill" type="number" min="0" max="300" value="300"></label><label>Mining skill<input id="zoneMineSkill" type="number" min="0" max="300" value="300"></label><label>Continent<select id="zoneContinent"><option value="">All continents</option><option>Kalimdor</option><option>Eastern Kingdoms</option></select></label><label>Find zone<input id="zoneSearch" placeholder="Zone name"></label><label>Rank by<select id="zoneSort"><option value="score">Zone Market Score</option><option value="value">Highest net unit value</option><option value="targets">Matching materials</option></select></label></div>
+<p class="foot">Use the gathering filters above to select Herbalism or Mining. Zone score = 60% of the best material score + 25% of the second + 15% of the third (missing slots = zero). Recorded spawn points are historical references, not live density or gold/hour. Check zone access and skill in game.</p><p id="zoneInfo" role="status"></p></div>
+<div class="zone-grid" id="zoneCards"></div><div class="panel empty" id="zoneEmpty">Run a scan to rank zones.</div></section>
 <section id="plannerPanel" hidden>
 <div class="panel"><h2>Gold Planner</h2><p>Build an estimated shopping list within your gold budget. One unit or craft per distinct output keeps price-depth assumptions limited.</p>
 <div class="controls">
@@ -80,6 +86,6 @@
 <div class="panel"><div class="tablewrap"><table><thead><tr><th>Item</th><th>Market value</th><th>24h price</th><th>7d price</th><th>7d supply</th><th>Vs 14d median</th><th>Est. sales/day</th><th>Units listed</th></tr></thead><tbody id="trendRows"></tbody></table></div><p id="trendEmpty" class="empty">Run a scan first.</p></div></section>
 <p class="foot"><a href="https://umbralmarket.com/forever" target="_blank" rel="noopener">Data by Umbral Market</a> · Estimates, not guaranteed sales. AH cut is editable; deposits, relisting costs, cooldowns, recipe access and price impact are excluded. Verify prices and stack sizes in game before buying.</p>
 </main>
-<script src="assets/intelligence.js?v=0.5.0" defer></script><script src="assets/planner.js?v=0.5.0" defer></script><script src="assets/market-tools.js?v=0.5.0" defer></script><script src="assets/app.js?v=0.5.0" defer></script></body></html>
+<script src="assets/intelligence.js?v=0.6.0" defer></script><script src="assets/planner.js?v=0.6.0" defer></script><script src="assets/market-tools.js?v=0.6.0" defer></script><script src="assets/zones.js?v=0.6.0" defer></script><script src="assets/app.js?v=0.6.0" defer></script></body></html>
 
 

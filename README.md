@@ -2,7 +2,7 @@
 
 WoW Forever Auction House Intelligence — a browser-based market scanner.
 
-## Features (v0.4.0-alpha)
+## Features (v0.4.1-alpha)
 
 - Scan the current market by region, realm type and faction.
 - Find potential item flips using the current market spread or a separately labeled historical recovery target (90% of the recent historical median with at least five valid days). Historical recovery earns a 20% score penalty because a price rebound is uncertain.

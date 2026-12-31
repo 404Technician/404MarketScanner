@@ -53,7 +53,7 @@ const planned=run(`makeGoldPlan([
 {id:3,cost:100,profit:30,roi:30,score:60,inputs:[{id:11,name:'Cloth',qty:1,price:100,available:2}]}
 ],450)`);
 assert.equal(planned.rows.length,2);assert.equal(planned.cost,400);assert.equal(planned.remaining,50);assert.equal(planned.profit,250);assert.equal(planned.shopping[0].qty,4);
-elements.planStrategy.value='mixed';elements.planHigh.checked=true;run("switchMode('plan')");assert.equal(elements.standardFilters.hidden,true);assert.equal(elements.plannerPanel.hidden,false);assert.ok(run('activePlan.rows.length')>0);assert.ok(run('activePlan.cost')<=250000);assert.equal(run('activePlan.shopping.reduce((n,r)=>n+r.cost,0)'),run('activePlan.cost'));
+elements.planStrategy.value='mixed';elements.planBudget.value='';elements.planHigh.checked=true;run("switchMode('plan')");assert.equal(elements.planBudget.value,'25');assert.equal(elements.standardFilters.hidden,true);assert.equal(elements.plannerPanel.hidden,false);assert.ok(run('activePlan.rows.length')>0);assert.ok(run('activePlan.cost')<=250000);assert.equal(run('activePlan.shopping.reduce((n,r)=>n+r.cost,0)'),run('activePlan.cost'));
 elements.planBudget.value='0';run('renderPlanner()');assert.equal(run('activePlan.rows.length'),0);
 run("toggleWatch({id:13463,name:'Dreamfoil'});switchMode('watch')");assert.equal(elements.watchPanel.hidden,false);assert.equal(elements.watchRows.children.length,1);
 run("persistWatch({13463:{id:13463,name:'Dreamfoil',target:3000}});renderWatch()");assert.equal(elements.watchRows.children[0].children[4].textContent,'Target reached');

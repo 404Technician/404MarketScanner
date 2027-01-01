@@ -135,13 +135,13 @@ function render(){
   $('limit').textContent=list.length>150?'Showing first 150 of '+list.length+' matching opportunities.':list.length+' matching opportunities.';
 }
 function renderZoneAdvisor(materials){
-  defaultsOnce('zones',{zoneHerbSkill:300,zoneMineSkill:300});
+  defaultsOnce('zones',{zoneHerbSkill:300,zoneMineSkill:300,zoneSkinSkill:300,zoneFishSkill:300});
   const cards=$('zoneCards');cards.replaceChildren();
-  const skill=id=>Math.min(300,Math.max(0,Number($(id).value)||0));
-  const rows=market?rankZones(materials,{skills:{Herbalism:skill('zoneHerbSkill'),Mining:skill('zoneMineSkill')},continent:$('zoneContinent').value,query:$('zoneSearch').value.trim(),sort:$('zoneSort').value}):[];
+  const skill=(id,max=300)=>Math.min(max,Math.max(0,Number($(id).value)||0));
+  const rows=market?rankZones(materials,{skills:{Herbalism:skill('zoneHerbSkill'),Mining:skill('zoneMineSkill'),Skinning:skill('zoneSkinSkill'),Fishing:skill('zoneFishSkill',425)},includeConditional:$('zoneSeasonal').checked,continent:$('zoneContinent').value,query:$('zoneSearch').value.trim(),sort:$('zoneSort').value}):[];
   $('zoneInfo').textContent=market?(demo?'DEMO DATA · ':'')+rows.length+' of '+ZONE_CATALOG.length+' starter zones match · AH cut '+(sharedCut()*100).toFixed(1)+'%':'No market loaded.';
   $('zoneEmpty').hidden=rows.length>0;
-  $('zoneEmpty').textContent=!market?'Run a scan to rank zones.':'No mapped materials match. Select Herbalism or Mining, check skills, or relax the material filters.';
+  $('zoneEmpty').textContent=!market?'Run a scan to rank zones.':'No mapped materials match. Select a gathering category, check skills, or relax the material filters.';
   for(const z of rows){
     const card=el('article','');card.className='panel zone-card';
     const header=el('div','');header.className='section-title';const label=el('div','');label.append(el('h2',z.name),el('small',z.continent));const score=el('strong',z.score+'/100');score.className='zone-score';header.append(label,score);card.append(header);
@@ -149,15 +149,21 @@ function renderZoneAdvisor(materials){
     const list=el('div','');list.className='zone-targets';
     for(const t of z.targets){
       const line=el('div','');line.className='zone-target';
-      const left=el('div','');left.append(itemLink(t),watchButton(t),el('small',t.nodes.map(n=>(n.node||n.category)+' '+n.skill+' · '+n.spots+' recorded spots').join(' / ')));
+      const left=el('div','');left.append(itemLink(t),watchButton(t));
+      for(const n of t.nodes){
+        const desc=n.spots!=null?(n.node||n.category)+' '+n.skill+' · '+n.spots+' recorded spots':n.node+(n.category==='Skinning'?' · Skinning '+n.skill+'+ (suggested)':n.category==='Fishing'?' · Fishing '+n.skill+'+ (effective)':' · No profession needed')+(n.note?' · '+n.note:'');
+        const detail=el('small',desc);
+        if(n.source){const a=el('a',' · Source');a.href=n.source;a.target='_blank';a.rel='noopener';detail.append(a)}
+        left.append(detail);
+      }
       const right=el('div','');right.className='zone-value';const value=el('strong',money(t.target));value.className='positive';right.append(value,el('small',t.score+'/100 · '+(Number.isFinite(t.sales)?t.sales.toFixed(1)+' est. sales/day':'Sales unknown')));line.append(left,right);list.append(line);
     }
-    card.append(list);const source=el('a','Zone source / gathering guide');source.href=z.url;source.target='_blank';source.rel='noopener';source.className='zone-source';card.append(source);cards.append(card);
+    card.append(list);if(z.url){const source=el('a','Herb / ore zone source');source.href=z.url;source.target='_blank';source.rel='noopener';source.className='zone-source';card.append(source)}cards.append(card);
   }
 }
 $('farmMaterials').onclick=()=>{farmView='materials';render()};
 $('farmZones').onclick=()=>{farmView='zones';render()};
-for(const id of ['zoneHerbSkill','zoneMineSkill','zoneContinent','zoneSearch','zoneSort'])$(id).addEventListener('input',render);
+for(const id of ['zoneHerbSkill','zoneMineSkill','zoneSkinSkill','zoneFishSkill','zoneSeasonal','zoneContinent','zoneSearch','zoneSort'])$(id).addEventListener('input',render);
 function exportFarm(){
   if(!market||mode!=='farm'||!farmExport.length)return;
   const cut=Math.min(100,Math.max(0,Number($('fee').value)||0))/100;

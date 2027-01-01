@@ -32,13 +32,14 @@ const ZONE_CATALOG=[
 ];
 // Market-only score: top three distinct accessible targets, weighted 60/25/15.
 // Missing slots count as zero. Multiple nodes yielding the same ore count once.
-function rankZones(materials,{skills={},continent='',query='',sort='score'}={}){
+function rankZones(materials,{skills={},continent='',query='',sort='score',includeConditional=false}={}){
   const byId=new Map(materials.map(m=>[Number(m.id),m]));
   const rows=[];
   for(const z of ZONE_CATALOG){
     if(continent&&z.continent!==continent)continue;
     const matched=new Map();
     for(const r of z.resources){
+      if(r.conditional&&!includeConditional)continue;
       if(r.skill>(skills[r.category]??300))continue;
       const m=byId.get(r.id);if(!m||m.category!==r.category)continue;
       if(!matched.has(r.id))matched.set(r.id,{...m,nodes:[]});
@@ -51,3 +52,111 @@ function rankZones(materials,{skills={},continent='',query='',sort='score'}={}){
   }
   return rows.sort((a,b)=>(sort==='value'?b.bestValue-a.bestValue:sort==='targets'?b.targets.length-a.targets.length:b.score-a.score)||b.score-a.score||a.name.localeCompare(b.name));
 }
+
+// Supplementary outdoor farm targets. Source references are per target because
+// mob/ fishing guides are independent of the herb/ore spawn catalog.
+// Skill thresholds for Skinning are suggested values for the listed farms;
+// Fishing uses conservative effective-skill thresholds (including bonuses).
+const FARM_ZONE_SOURCES={
+ skin:'https://www.method.gg/wow-forever/leather-farming-routes-in-wow-forever-best-farming-routes',
+ special:'https://www.almostgaming.com/forever/skinning-guide-1-300/',
+ rugged:'https://www.wow-professions.com/forever/rugged-leather-farming',
+ devilsaur:'https://forever-codex.com/items/?id=15417',
+ fish:'https://www.icy-veins.com/wow-forever/fishing',
+ fishWhere:'https://www.zockify.com/forever/professions/fishing/',
+ cloth:'https://www.method.gg/wow-forever/best-cloth-farming-routes-in-wow-forever-best-silk-mageweave-and-runecloth-farming-spots',
+ wool:'https://www.wow-professions.com/forever/wool-cloth-farming',
+ felcloth:'https://www.foreverdb.app/en/forever/quests/8419/an-imp-s-request',
+ airEarth:'https://bytetavern.com/essence-of-air-and-earth-farming-guide/',
+ fire:'https://metabot.gg/en/wow-forever/items/elemental-fire',
+ water:'https://www.destructoid.com/where-to-farm-essence-of-water-in-wow-forever/',
+ living:'https://conquestcapped.com/guides/wow-forever/living-essence-farm/',
+ arathiAir:'https://www.foreverdroprate.com/items/7069'
+};
+function addFarmTargets(name,continent,category,ids,skill,node,source,note='',conditional=false){
+ let z=ZONE_CATALOG.find(z=>z.name===name);
+ if(!z){z={name,continent,url:null,resources:[]};ZONE_CATALOG.push(z)}
+ for(const id of ids)z.resources.push({id,category,skill,node,source:FARM_ZONE_SOURCES[source],note,conditional});
+}
+const K='Kalimdor', E='Eastern Kingdoms', S='Skinning', F='Fishing', C='Cloth / mobs', M='Elementals / mobs';
+const skin=(z,c,ids,s,n,src='skin',note='')=>addFarmTargets(z,c,S,ids,s,n,src,note);
+const fish=(z,c,ids,s,n,src='fish',note='',conditional=false)=>addFarmTargets(z,c,F,ids,s,n,src,note,conditional);
+const cloth=(z,c,ids,n,src='cloth',note='')=>addFarmTargets(z,c,C,ids,0,n,src,note);
+const elemental=(z,c,ids,n,src,note='')=>addFarmTargets(z,c,M,ids,0,n,src,note);
+
+// Leather, hides and specialized skins.
+skin('The Barrens',K,[2318,783],75,'Hyenas and other beasts near Crossroads');
+skin('Darkshore',K,[2318,783],75,'Bears, moonstalkers and striders near Auberdine');
+skin('Hillsbrad Foothills',E,[2319,4232],125,'Bears, river turtles or yetis near Southshore');
+skin('Wetlands',E,[2319,4232],125,'Raptors');
+skin('Stranglethorn Vale',E,[4234,4235],175,'Raptors, panthers and gorillas');
+skin('Riverglades',E,[4234,4235],175,'Coyotes, lions, boars and crocodiles');
+skin('Feralas',K,[4304,8169],225,'Yeti caves; Twin Colossus');
+skin('The Hinterlands',E,[4304,8169],225,'Wolves; coastal turtles');
+skin('The Hinterlands',E,[8167],225,'Coastal turtles');
+skin('Tanaris',K,[8167],250,'Coastal turtles','special');
+skin('Tanaris',K,[8154],225,'Scorpids','special');
+skin('Azshara',K,[8167],250,'Coastal turtles','special');
+skin('Azshara',K,[15423],250,'Chimeras','special');
+skin('Silithus',K,[15408],285,'Stonelash scorpids','special');
+skin('Burning Steppes',E,[15408],275,'Scorpids','special');
+skin('Burning Steppes',E,[15416],275,'Black dragonkin','special');
+skin('Winterspring',K,[8170,8171],275,'Ice Thistle yetis south of Everlook','skin','Mob levels 55–58');
+skin('Winterspring',K,[15422],285,'Frostsabers','special');
+skin('Winterspring',K,[15423],275,'Chimeras','special');
+skin('Winterspring',K,[15419],275,'Bears','special');
+skin('Winterspring',K,[15415],285,'Blue dragonkin','special');
+skin('Eastern Plaguelands',E,[8170],265,'Plaguehounds and plaguebats near Darrowshire','rugged','Mob levels 53–55');
+skin("Un'Goro Crater",K,[8170,8171],260,'Dinosaurs in the western part of the zone','skin','Mob levels 52–55');
+skin("Un'Goro Crater",K,[15417],270,'Devilsaurs','devilsaur','Elite mobs level 54–56; higher skill for higher-level mobs');
+skin('Mount Hyjal',K,[8170,8171,248824,248825],275,'Bears and stags at Tainted Foothills','skin','Higher-level beasts may require more skill');
+
+// Fish: locations and water-specific effective skill. Seasonal catches are
+// opt-in; catch time and season must be checked in game.
+fish('The Barrens',K,[6522],1,'Oases');
+fish('The Barrens',K,[6358],1,'Coast');
+fish('Wetlands',E,[6358,6359],55,'Coast');
+fish('Stranglethorn Vale',E,[6358,6359],130,'Coast (excluding Jaguero Isle)');
+for(const z of ['Azshara','Tanaris','Feralas']){
+ fish(z,K,[13422],205,'Coast (ordinary fishing waters)');
+ fish(z,K,[13755,13756],205,'Coast (ordinary fishing waters)','fish','Seasonal / time-dependent catch; check availability',true);
+}
+for(const [z,c] of [['Feralas',K],['Moonglade',K],['Western Plaguelands',E]]){
+ fish(z,c,[13760,13758],205,'Inland waters','fish','Sunscale catches may depend on time of day');
+}
+for(const [z,c] of [['Feralas',K],['Moonglade',K],['Western Plaguelands',E],['The Hinterlands',E]])
+ fish(z,c,[13759],205,'Inland waters','fishWhere','Nightfin catches may depend on time of day');
+fish('Azshara',K,[13893,13888],330,'Bay of Storms','fish','Lures / gear usually needed');
+fish('Eastern Plaguelands',E,[13889,13890],330,'Inland waters','fish','Lures / gear usually needed');
+fish('Winterspring',K,[13889,13890],330,'Frostfire Hot Springs','fish','Lures / gear usually needed');
+fish('Feralas',K,[13889,13890],330,'Jademir Lake','fish','Lures / gear usually needed');
+fish('Redridge Mountains',E,[251524],55,'River and pond east of Lake Everstill');
+
+// Cloth and elemental drops require no gathering profession.
+cloth('The Barrens',K,[2589],'Kolkar centaur at Lushwater Oasis');
+cloth('The Barrens',K,[2592],'Bael’Dun dwarves at Bael Modan','wool','Mob levels 21–25');
+cloth('Westfall',E,[2589],'Kobolds and Defias in Jangolode Mine');
+cloth('Wetlands',E,[2592,2589],'Mosshide gnolls near Dun Algaz','wool','Mob levels 20–22');
+cloth('Duskwood',E,[2592],'Skeletons at Tranquil Gardens Cemetery','wool','Mob levels 21–23');
+cloth('Hillsbrad Foothills',E,[2592],'Syndicate at Durnholde Keep','wool','Mob levels 20–22');
+cloth('Arathi Highlands',E,[4306],'Northfold Manor Syndicate / Drywhisker kobolds','cloth','Mob levels 30–38');
+cloth('Tanaris',K,[4338],'Dunemaul ogres','cloth','Mob levels 45–48');
+cloth('Feralas',K,[4338],'Gordunni ogres in High Wilderness','cloth','Mob levels 44–47');
+cloth('Eastern Plaguelands',E,[14047],'Undead at Corin’s Crossing','cloth','Mob levels 54–57');
+cloth('Azshara',K,[14047],'Blood Elf Surveyors');
+cloth('Azshara',K,[14256],'Legashi satyrs','felcloth');
+cloth('Felwood',K,[14256],'Jadefire satyrs','felcloth');
+cloth('Mount Hyjal',K,[14256],'Felguard Sentinels','felcloth');
+elemental('Arathi Highlands',E,[7068],'Burning Exiles at Circle of West Binding','fire','Mob levels 38–39');
+elemental('Arathi Highlands',E,[7069],'Thundering Exiles at Circle of Outer Binding','arathiAir');
+elemental('Arathi Highlands',E,[7067],'Earth elementals','airEarth');
+elemental('Badlands',E,[7067],'Earth elementals','airEarth');
+elemental('Searing Gorge',E,[7068],'Inferno Elementals in the Cauldron','fire','Mob levels 47–49');
+elemental("Un'Goro Crater",K,[7068],'Scorching Elementals at Fire Plume Ridge','fire','Mob levels 53–54');
+elemental('Felwood',K,[7068],'Entropic Beasts at Shatter Scar Vale','fire','Mob levels 51–52');
+elemental('Silithus',K,[7069,7081,7082],'Dust Stormers in northern Silithus','airEarth');
+elemental('Silithus',K,[7067,7075,7076],'Desert Rumblers','airEarth');
+elemental('Felwood',K,[7080,7079],'Toxic Horrors in Irontree Woods','water','Mob levels 53–54');
+elemental('Eastern Plaguelands',E,[7080],'Blighted Horrors, Plague Ravagers and other water elementals','water','Mob levels 54–58');
+elemental('Winterspring',K,[7080],'Watery Invaders','water','Mob levels 56–58');
+elemental('Felwood',K,[12803],'Warpwood Shredders and Withered Protectors','living');

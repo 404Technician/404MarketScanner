@@ -107,3 +107,29 @@ run("market.items.push({id:11370,name:'Dark Iron Ore',minp:5000,mkt:5000,sold_pe
 assert.equal(elements.zoneCards.children.length,2);
 run("$('zoneMineSkill').value=229;render()");assert.equal(elements.zoneCards.children.length,0);
 console.log('PASS: Dark Iron Ore zone mapping, market search and Mining 230 requirement.');
+
+// Expanded Zone Advisor: all six categories, source attribution and skill/season gates.
+assert.equal(run('new Set(ZONE_CATALOG.flatMap(z=>z.resources.map(r=>r.category))).size'),6);
+assert.equal(run('new Set(ZONE_CATALOG.map(z=>z.name)).size'),run('ZONE_CATALOG.length'));
+assert.ok(run('ZONE_CATALOG.every(z=>z.resources.every(r=>farmCategories.get(r.id)===r.category && (r.source||z.url)))'));
+assert.ok(run("ZONE_CATALOG.every(z=>z.resources.filter(r=>!['Herbalism','Mining'].includes(r.category)).every(r=>r.spots==null))"));
+const zoneTest=(id,category,skills={},other={})=>run('rankZones('+JSON.stringify([{id,category,name:'Test',score:80,target:1000}])+','+JSON.stringify({skills,...other})+')');
+assert.ok(zoneTest(248825,'Skinning',{Skinning:300}).some(z=>z.name==='Mount Hyjal'));
+assert.equal(zoneTest(248825,'Skinning',{Skinning:200}).length,0);
+assert.ok(zoneTest(251524,'Fishing',{Fishing:55}).some(z=>z.name==='Redridge Mountains'));
+assert.equal(zoneTest(251524,'Fishing',{Fishing:54}).length,0);
+assert.equal(zoneTest(13893,'Fishing',{Fishing:300}).length,0);
+assert.ok(zoneTest(13893,'Fishing',{Fishing:330}).some(z=>z.name==='Azshara'));
+assert.equal(zoneTest(13755,'Fishing',{Fishing:300}).length,0);
+assert.ok(zoneTest(13755,'Fishing',{Fishing:300},{includeConditional:true}).length>0);
+assert.ok(zoneTest(4306,'Cloth / mobs').some(z=>z.name==='Arathi Highlands'));
+assert.ok(zoneTest(7068,'Elementals / mobs').some(z=>z.name==='Searing Gorge'));
+run("market.items.push({id:251524,name:'Whimsyfin',minp:5000,mkt:5000,sold_per_day:50,qty:200,bkey:''});setGathering(['Fishing']);$('search').value='Whimsyfin';$('zoneFishSkill').value=55;render()");
+assert.equal(elements.zoneCards.children.length,1);
+run("$('zoneFishSkill').value=54;render()");
+assert.equal(elements.zoneCards.children.length,0);
+run("setGathering(['Skinning']);$('search').value='Rugged Leather';$('zoneSkinSkill').value=300;render()");
+assert.ok(elements.zoneCards.children.length>0);
+run("setGathering(['Cloth / mobs']);$('search').value='Silk Cloth';render()");
+assert.ok(elements.zoneCards.children.length>0);
+console.log('PASS: All six Zone Advisor categories, skills, seasonal catches, market joins and sources.');

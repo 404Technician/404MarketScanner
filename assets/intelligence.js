@@ -56,3 +56,43 @@ function computeFarming(items,cut){
   });
 }
 function farmEstimate(netValue,rate){return positive(netValue)&&positive(rate)?netValue*rate:null}
+
+// Farming intelligence: stock/sales is a pressure indicator, not a time-to-sell forecast.
+// Compare completed 7-day windows; never interpret price movement alone as rising demand.
+function farmingSignals(material,hist,raw={}){
+  const valid=x=>Number.isFinite(x)&&x>=0;
+  const sales=valid(material.sales)?material.sales:null, qty=valid(material.qty)?material.qty:null;
+  const days=sales>0&&qty!==null?qty/sales:null;
+  const pressure=sales===null||qty===null?'Unknown':sales===0?(qty>0?'High':'Unknown'):days>7?'High':days>3?'Moderate':'Low';
+  const fields=hist?.fields||[], points=hist?.items?.[String(material.id)]||[];
+  const recent=points.slice(-8,-1),prior=points.slice(-15,-8);
+  const change=(field,accept)=>{
+    const idx=fields.indexOf(field);if(idx<0)return null;
+    const sample=p=>p.filter(Boolean).map(r=>r[idx]).filter(accept);
+    const a=sample(recent),b=sample(prior);
+    if(a.length<4||b.length<4)return null;
+    return trendDelta(median(a),median(b));
+  };
+  const price=change('mkt',positive),supply=change('qty',valid),salesTrend=change('sold_per_day',valid);
+  const day=Number.isFinite(raw.chg24)?raw.chg24:null;
+  // Direct evidence preferred; proxies require both a rising price and shrinking supply.
+  const demand=sales>=10&&salesTrend!==null&&salesTrend>=20?'Sales rising':
+    sales>=10&&salesTrend===null&&price!==null&&price>=10&&supply!==null&&supply<=-10?'Price/supply signal':null;
+  return {days,pressure,salesTrend,price,supply,day,demand};
+}
+function buildFarmBriefing(materials,hist,rawItems,zoneOptions){
+  const raw=new Map(rawItems.filter(i=>!i.bkey).map(i=>[Number(i.id),i]));
+  const rows=materials.map(m=>({...m,signal:farmingSignals(m,hist,raw.get(Number(m.id)))}));
+  const order=(a,b)=>b.score-a.score||b.target-a.target||a.name.localeCompare(b.name);
+  const focus=rows.filter(m=>['Low','Moderate'].includes(m.signal.pressure)&&m.sales>=1).sort(order);
+  const zones=rankZones(focus,{...zoneOptions,sort:'score'});
+  const locations=new Map();
+  for(const z of zones)for(const m of z.targets){if(!locations.has(m.id))locations.set(m.id,[]);locations.get(m.id).push(z.name)}
+  const targets=focus.filter(m=>locations.has(m.id)).map(m=>({...m,locations:locations.get(m.id)}));
+  const rising=rows.filter(m=>m.signal.demand).sort((a,b)=>
+    Number(b.signal.demand==='Sales rising')-Number(a.signal.demand==='Sales rising')||order(a,b));
+  const saturated=rows.filter(m=>m.signal.pressure==='High').sort((a,b)=>
+    (b.signal.days??Infinity)-(a.signal.days??Infinity)||order(a,b));
+  return {zones,targets,rising,saturated,unknown:rows.filter(m=>m.signal.pressure==='Unknown').length,
+    trendCovered:rows.filter(m=>m.signal.salesTrend!==null||(m.signal.price!==null&&m.signal.supply!==null)).length,total:rows.length};
+}

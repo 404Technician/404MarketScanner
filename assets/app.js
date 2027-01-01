@@ -88,14 +88,14 @@ function scoreCell(i){
 function render(){
   const isCraft=mode==='craft',isFarm=mode==='farm';
   for(const id of ['flip','craft','farm','plan','watch','disenchant','vendor','trends']){$(id).classList.toggle('active',mode===id);$(id).setAttribute('aria-pressed',String(mode===id))}
-  const standard=!!modeFilters[mode],showZones=isFarm&&farmView==='zones';
-  visible('farmNav',isFarm);visible('zonePanel',showZones);visible('standardFilters',standard);for(const id of ['standardMetrics','standardResults'])visible(id,standard&&!showZones);
-  $('farmMaterials').setAttribute('aria-pressed',String(!showZones));$('farmZones').setAttribute('aria-pressed',String(showZones));visible('standardSortLabel',!showZones);
+  const standard=!!modeFilters[mode],showZones=isFarm&&farmView==='zones',showBriefing=isFarm&&farmView==='briefing',showLocations=showZones||showBriefing;
+  visible('farmNav',isFarm);visible('zonePanel',showZones);visible('briefingPanel',showBriefing);visible('farmLocationFilters',showLocations);visible('zoneSortLabel',showZones);visible('standardFilters',standard);for(const id of ['standardMetrics','standardResults'])visible(id,standard&&!showLocations);
+  $('farmMaterials').setAttribute('aria-pressed',String(isFarm&&!showLocations));$('farmZones').setAttribute('aria-pressed',String(showZones));$('farmBriefing').setAttribute('aria-pressed',String(showBriefing));visible('standardSortLabel',!showLocations);
   visible('plannerPanel',mode==='plan');visible('watchPanel',mode==='watch');for(const id of ['disenchant','vendor','trends'])visible(id+'Panel',mode===id);
   if(mode==='plan'){renderPlanner();return}if(mode==='watch'){renderWatch();return}if(mode==='disenchant'){renderDisenchant();return}if(mode==='vendor'){renderVendor();return}if(mode==='trends'){renderTrends();return}
   visible('flipStrategyLabel',mode==='flip');visible('relaxFilters',mode==='flip');visible('professionLabel',isCraft);
   for(const id of ['budgetLabel','profitLabel','roiLabel'])visible(id,!isFarm);
-  for(const id of ['farmCategoryLabel','farmValueLabel'])visible(id,isFarm);visible('farmTools',isFarm&&!showZones);
+  for(const id of ['farmCategoryLabel','farmValueLabel'])visible(id,isFarm);visible('farmTools',isFarm&&!showLocations);
   $('filterInfo').textContent='';$('exportFarm').disabled=true;farmExport=[];
   $('method').textContent=isFarm?'Farming: curated raw materials only. Net unit value uses the lower of the current lowest price and historical median (when at least five days exist), less AH cut. Enter your own gathered units/hour to estimate gold/hour if every unit sells. Market score ranks sale potential, not gathering difficulty.':'';
   if(!isFarm)$('method').textContent=isCraft?'Crafting: current lowest output buyout × output quantity, less AH cut and reagent costs at current market value. Profit is per craft; sales estimates are per output unit.':'Flipping: current spread uses the conservative market value; historical recovery uses 90% of the recent historical median (at least five days of data). Historical recovery requires a future price rebound and is more speculative. Profit is per unit.';
@@ -104,7 +104,7 @@ function render(){
   const tr=document.createElement('tr');
   for(const h of isFarm?['Material','Category','Net value / unit','Est. sales/day','Units listed','Units/hour (your estimate)','Est. gold/hour','Market score']:['Item / recipe',isCraft?'Craft cost':'Buy / unit',isCraft?'Gross output':'Target resale','Net profit','ROI','Est. sales/day','Units listed','Smart score'])tr.append(el('th',h));head.append(tr);
   $('fresh').textContent=market?(demo?'DEMO DATA':new Date(market.ts*1000).toLocaleString()):'Not loaded';$('count').textContent='—';$('best').textContent='—';$('limit').textContent='';$('empty').hidden=false;
-  if(!market){$('empty').textContent='Run a scan to find opportunities.';if(showZones)renderZoneAdvisor([]);return}
+  if(!market){$('empty').textContent='Run a scan to find opportunities.';if(showZones)renderZoneAdvisor([]);if(showBriefing)renderFarmBriefing([]);return}
   const cut=Math.min(100,Math.max(0,Number($('fee').value)||0))/100,items=market.items;
   const budget=Math.max(0,Number($('budget').value)||0)*10000,query=$('search').value.toLowerCase(),minProfit=Math.max(0,Number($('profit').value)||0)*10000,minRoi=Math.max(0,Number($('roi').value)||0),minSales=Math.max(0,Number($('sales').value)||0),minScore=Math.min(100,Math.max(0,Number($('minScore').value)||0)),minValue=Math.max(0,Number($('farmValue').value)||0)*10000;
   const candidates=isFarm?computeFarming(items,cut):isCraft?computeCraft(items,cut):computeFlips(items,cut,$('flipStrategy').value);
@@ -113,6 +113,7 @@ function render(){
   for(const i of list){i.scoring=smartScore(i,historicPrices(i.id),i.current);i.score=i.scoring.score;if(isFarm){i.rate=getRate(i.id);i.gph=farmEstimate(i.target,i.rate)}}
   list=list.filter(i=>i.score>=minScore);
   if(showZones){renderZoneAdvisor(list);return}
+  if(showBriefing){renderFarmBriefing(list);return}
   if(mode==='flip'){const byId=new Map();for(const i of list){if(!byId.has(i.id)||i.kind==='spread')byId.set(i.id,i)}list=[...byId.values()]}
   const total=mode==='flip'?new Set(profitable.map(i=>i.id)).size:profitable.length;
   $('filterInfo').textContent=total.toLocaleString()+(isFarm?' listed catalog materials':' potentially profitable '+(isCraft?'recipes':'items'))+' before filters · '+list.length.toLocaleString()+' match current filters'+(historyError?' · Historical data unavailable':'')+'.';
@@ -134,11 +135,15 @@ function render(){
   $('empty').textContent=isFarm?'No catalog materials match. Try another category, lower minimum sales or score, or scan a different market.':isCraft&&recipeError?'Crafting data unavailable. Try again later.':mode==='flip'&&profitable.length?'No matches with current filters. Try Show more flips or check your search and maximum cost.':mode==='flip'?'No positive estimated flips for this strategy after the AH cut. Try All opportunities or scan later.':'No profitable matches. Adjust the filters or choose a different market.';
   $('limit').textContent=list.length>150?'Showing first 150 of '+list.length+' matching opportunities.':list.length+' matching opportunities.';
 }
-function renderZoneAdvisor(materials){
+function zoneOptions(){
   defaultsOnce('zones',{zoneHerbSkill:300,zoneMineSkill:300,zoneSkinSkill:300,zoneFishSkill:300});
-  const cards=$('zoneCards');cards.replaceChildren();
   const skill=(id,max=300)=>Math.min(max,Math.max(0,Number($(id).value)||0));
-  const rows=market?rankZones(materials,{skills:{Herbalism:skill('zoneHerbSkill'),Mining:skill('zoneMineSkill'),Skinning:skill('zoneSkinSkill'),Fishing:skill('zoneFishSkill',425)},includeConditional:$('zoneSeasonal').checked,continent:$('zoneContinent').value,query:$('zoneSearch').value.trim(),sort:$('zoneSort').value}):[];
+  return {skills:{Herbalism:skill('zoneHerbSkill'),Mining:skill('zoneMineSkill'),Skinning:skill('zoneSkinSkill'),Fishing:skill('zoneFishSkill',425)},includeConditional:$('zoneSeasonal').checked,continent:$('zoneContinent').value,query:$('zoneSearch').value.trim(),sort:$('zoneSort').value};
+}
+function renderZoneAdvisor(materials){
+  const cards=$('zoneCards');cards.replaceChildren();
+  const options=zoneOptions();
+  const rows=market?rankZones(materials,options):[];
   $('zoneInfo').textContent=market?(demo?'DEMO DATA · ':'')+rows.length+' of '+ZONE_CATALOG.length+' starter zones match · AH cut '+(sharedCut()*100).toFixed(1)+'%':'No market loaded.';
   $('zoneEmpty').hidden=rows.length>0;
   $('zoneEmpty').textContent=!market?'Run a scan to rank zones.':'No mapped materials match. Select a gathering category, check skills, or relax the material filters.';
@@ -161,6 +166,46 @@ function renderZoneAdvisor(materials){
     card.append(list);if(z.url){const source=el('a','Herb / ore zone source');source.href=z.url;source.target='_blank';source.rel='noopener';source.className='zone-source';card.append(source)}cards.append(card);
   }
 }
+function renderFarmBriefing(materials){
+  const focus=$('briefingFocus'),rising=$('risingList'),saturated=$('saturationList');
+  for(const e of [focus,rising,saturated])e.replaceChildren();
+  const options=zoneOptions();
+  if(!market){$('briefingStatus').textContent='Run a scan to get your daily briefing.';$('risingStatus').textContent='No market loaded.';$('saturationStatus').textContent='No market loaded.';return}
+  const b=buildFarmBriefing(materials,history,market.items,options);
+  const label=demo?'DEMO DATA · ':new Date(market.ts*1000).toLocaleString()+' · ';
+  $('briefingStatus').textContent=label+b.total+' filtered materials · '+b.zones.length+' suitable mapped zones · '+b.unknown+' unknown stock pressure';
+  const makeRow=(m,detail,side)=>{
+    const row=el('div','');row.className='brief-row';
+    const left=el('div','');left.append(itemLink(m),watchButton(m),el('small',m.category+' · '+detail));
+    const right=el('strong',side);row.append(left,right);return row;
+  };
+  const days=m=>m.signal.days===null?'No estimated sales':m.signal.days.toFixed(1)+' days of stock';
+  const pct=n=>n===null?'unavailable':(n>=0?'+':'')+n.toFixed(1)+'%';
+  const zone=el('div','');zone.className='brief-hero';
+  zone.append(el('small','Recommended zone'),el('h3',b.zones[0]?.name||'No suitable zone'));
+  if(b.zones.length){
+    const top=b.zones[0];zone.append(el('strong',top.score+'/100'),el('p',top.targets.slice(0,3).map(m=>m.name).join(' · ')));
+    if(b.zones.length>1)zone.append(el('small','Alternatives: '+b.zones.slice(1,3).map(z=>z.name+' ('+z.score+')').join(' · ')));
+  }else zone.append(el('p','No mapped materials with known low/moderate pressure match your filters. Check skills and market data.'));
+  const targets=el('div','');targets.className='brief-list';
+  targets.append(el('h3','Top materials to focus on'));
+  for(const m of b.targets.slice(0,5))targets.append(makeRow(m,days(m)+' · '+m.locations.slice(0,3).join(', '),money(m.target)+' · '+m.score+'/100'));
+  if(!b.targets.length)targets.append(el('p','No suitable mapped materials.'));
+  focus.append(zone,targets);
+  $('risingStatus').textContent=b.rising.length+' qualifying signals · '+b.trendCovered+'/'+b.total+' with comparable history'+(!history?' · History unavailable':'')+'. Showing up to 12.';
+  for(const m of b.rising.slice(0,12)){
+    const sig=m.signal;const detail=sig.demand+' · Price '+pct(sig.price)+' · Stock '+pct(sig.supply)+' · '+days(m);
+    rising.append(makeRow(m,detail,sig.salesTrend!==null?pct(sig.salesTrend)+' sales':pct(sig.price)+' price'));
+  }
+  if(!b.rising.length)rising.append(el('p','No qualifying rising-demand signals. Missing history is not treated as zero change.'));
+  $('saturationStatus').textContent=b.saturated.length+' high-pressure materials · '+b.unknown+' unknown. Showing up to 12.';
+  for(const m of b.saturated.slice(0,12)){
+    const row=makeRow(m,(m.qty??'—')+' listed · '+m.sales.toFixed(1)+' est. sales/day',days(m));row.className+=' pressure-high';saturated.append(row);
+  }
+  if(!b.saturated.length)saturated.append(el('p','No high-pressure materials match your filters.'));
+}
+$('farmBriefing').onclick=()=>{farmView='briefing';render()};
+$('briefingOpenZones').onclick=()=>{farmView='zones';render()};
 $('farmMaterials').onclick=()=>{farmView='materials';render()};
 $('farmZones').onclick=()=>{farmView='zones';render()};
 for(const id of ['zoneHerbSkill','zoneMineSkill','zoneSkinSkill','zoneFishSkill','zoneSeasonal','zoneContinent','zoneSearch','zoneSort'])$(id).addEventListener('input',render);

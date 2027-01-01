@@ -2,7 +2,7 @@
 
 WoW Forever Auction House Intelligence — a browser-based market scanner.
 
-## Features (v0.7.0-alpha)
+## Features (v0.8.0-alpha)
 
 - Scan the current market by region, realm type and faction.
 - Find potential item flips using the current market spread or a separately labeled historical recovery target (90% of the recent historical median with at least five valid days). Historical recovery earns a 20% score penalty because a price rebound is uncertain.
@@ -21,6 +21,14 @@ WoW Forever Auction House Intelligence — a browser-based market scanner.
 - Disenchanting Scanner: estimate expected and lowest modeled outcome profit from gear and material prices.
 - Vendor Arbitrage: compare NPC-to-AH and AH-to-NPC prices with a small cited starter catalog, plus user-entered and bulk-imported prices.
 - Market Trends: compare 24-hour price changes, completed week median prices and supply, with movement/category/demand filters.
+
+## Daily Farming Briefing
+
+Open Farming Advisor → Daily Briefing. Uses current filtered catalog materials and the same location filters as Zone Advisor. The focus shortlist includes mapped materials with known low/moderate stock pressure and at least one estimated sale/day, ranked by the existing market score; high-pressure and unknown-pressure materials are excluded. The recommended zone is ranked by its three highest eligible material scores, not measured gold/hour. The snapshot time (or explicit demo label) is displayed.
+
+- **Rising Demand Detector:** compares medians in the last two completed seven-day windows, requiring at least four valid observations in each. Where historical `sold_per_day` is available, a rise of at least 20% is a sales signal. Otherwise price increasing at least 10% and listed quantity decreasing at least 10% is a proxy only, not confirmed demand. Both require at least ten current estimated daily sales. No change is inferred from missing history or a zero comparison baseline.
+- **Market Saturation Detector:** stock divided by estimated daily unit sales, with low pressure ≤3 days, moderate >3 to 7, and high >7. Positive stock with zero estimated sales is high pressure; missing data is unknown. This is a market-pressure heuristic, not a time-to-sale estimate. Set the minimum sales filter to zero to include zero-sales materials.
+- Both detector lists respect the shared material filters and show up to 12 items. Location filters apply to recommended zones and focus items only. These thresholds are starter heuristics, not calibrated probabilities.
 
 ## Zone Advisor
 
